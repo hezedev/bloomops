@@ -19,7 +19,7 @@ Allowed statuses: `NOT STARTED`, `IN PROGRESS`, `BLOCKED`, and `COMPLETE`.
 
 ## Phase 1 — Foundation
 
-**Status:** NOT STARTED
+**Status:** COMPLETE
 
 **Goal:** Establish the secure technical and organizational foundation for all operational workflows.
 
@@ -49,19 +49,23 @@ Allowed statuses: `NOT STARTED`, `IN PROGRESS`, `BLOCKED`, and `COMPLETE`.
 
 ### Validation checklist
 
-- [ ] Review installed Next.js documentation for all conventions used.
-- [ ] Run ESLint and TypeScript checks.
-- [ ] Run automated tests and a production build.
-- [ ] Apply migrations to a clean local database.
-- [ ] Verify RLS with allowed and denied role scenarios.
-- [ ] Confirm no service-role credentials or other secrets reach the browser or repository.
-- [ ] Test authentication, authorization, apartment, and employee flows on mobile and desktop.
-- [ ] Confirm loading, empty, success, and error states.
-- [ ] Run `git diff --check`.
+- [x] Review installed Next.js documentation for all conventions used.
+- [x] Run ESLint and TypeScript checks.
+- [x] Run automated tests and a production build.
+- [x] Apply migrations to a clean local database.
+- [x] Verify RLS with allowed and denied role scenarios.
+- [x] Confirm no service-role credentials or other secrets reach the browser or repository.
+- [x] Test authentication, authorization, apartment, and employee flows on mobile and desktop.
+- [x] Confirm loading, empty, success, and error states.
+- [x] Run `git diff --check`.
 
 ### Completion notes
 
-_To be completed after validation._
+Phase 1 completed locally on 2026-08-17. Added Supabase SSR authentication utilities, protected routing and application shell, role-aware apartment and employee screens, database enums/tables/constraints, audit triggers, RLS policies, safe seed data, an idempotent local-only Auth bootstrap, pgTAP security tests, domain unit tests, and Playwright browser acceptance tests.
+
+Final validation passed from a clean local database for both migrations and seed data, two consecutive bootstrap runs for five fake Auth users, Supabase schema lint, 13 pgTAP RLS tests, 10 domain tests, ESLint, TypeScript, the documented Webpack production build, secret/repository hygiene checks, and `git diff --check`.
+
+Nine Playwright Chromium scenarios passed for logged-out, Owner/Admin, Manager, Housekeeping, Maintenance, and inactive-user flows; direct-navigation/request abuse; CRUD; empty, validation, authentication-failure, and access-denied states; and responsive coverage at 1440px desktop and 390px mobile. Generated screenshots were visually inspected and remained ignored by Git. The standard Turbopack build remains blocked only by the execution sandbox's prohibition on binding an internal helper port; it did not report an application defect. Phase 2 remains `NOT STARTED`.
 
 **Commit SHA:** `TBD`
 

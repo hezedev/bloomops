@@ -2,54 +2,160 @@
 
 ## Purpose
 
-This document will describe the Bloom Ops data model, migrations, security policies, audit strategy, and operational data lifecycle. The migration history remains the executable source of truth for schema changes.
+This document describes the Phase 1 data model, migration strategy, security policies, audit behavior, and safe development setup. Files in `supabase/migrations/` are the executable schema source of truth.
 
-## Schema overview
+## Migration strategy
 
-_Add an entity overview and relationships as each phase introduces tables._
+- All schema changes must be new, versioned SQL migrations.
+- `supabase db reset` rebuilds a clean local database, applies migrations, and loads `supabase/seed.sql`.
+- Do not edit an already-shared migration to change production schema; add a forward migration.
+- Destructive changes require explicit justification, a data-preservation plan, and validation.
 
-## Tables and domain models
+The initial migration is `202608170001_phase_1_foundation.sql`. The forward migration `202608170002_service_role_administration.sql` grants the trusted Supabase `service_role` the table and sequence privileges needed for local administrative bootstrap while RLS continues to govern application roles.
 
-### Identity and employee profiles
+## Schema
 
-_Document profile fields, roles, status, and the relationship to authentication identities._
+### `profiles`
 
-### Apartments
+One-to-one application profile for `auth.users`:
 
-_Document apartment fields, operational statuses, status transitions, and constraints._
+- `id` references the Auth user.
+- `first_name`, `last_name`, and optional `display_name` support staff presentation.
+- `role` uses `app_role`: `owner_admin`, `manager`, `housekeeping`, or `maintenance`.
+- `is_active` grants or removes ordinary application access independently of the Auth session.
+- `created_at` and `updated_at` are database-managed timestamps.
 
-### Tasks and operational workflows
+An Auth insert trigger creates a profile as inactive Housekeeping. User-supplied metadata can populate names but cannot select the initial role or active state.
 
-_Document task, checklist, comment, attachment, housekeeping, and maintenance records._
+### `employees`
 
-### Time and attendance
+Employment and operations records are separate from authentication:
 
-_Document schedules, clock events, timesheets, corrections, approvals, and calculated summaries._
+- Optional unique `profile_id` links an employee to a profile.
+- Name, optional email/phone, department, job title, active state, optional start date, notes, and timestamps are stored.
+- Department uses `employee_department`: `administration`, `management`, `housekeeping`, `maintenance`, or `operations`.
+- Non-null emails are unique case-insensitively.
 
-### Reporting and derived data
+Only an active Owner/Admin may add or change the profile link. Phase 1 screens do not expose it.
 
-_Document views, materialized data, or aggregation strategies only when introduced._
+### `apartments`
 
-## Migrations
+- `name` is the unique apartment number/name.
+- `apartment_type`, `floor`, operational `status`, optional notes, active state, and timestamps are stored.
+- Status uses `apartment_status`: `vacant`, `occupied`, `cleaning_required`, `cleaning`, `inspection`, `ready`, or `maintenance`.
+- No reservation relationship exists in Phase 1.
 
-_Record migration conventions, ordering, rollback/forward-fix policy, and local validation steps._
+### `audit_log`
 
-## Row Level Security and authorization
+Append-only records capture inserts, updates, and deletes for profiles, employees, and apartments. Each entry stores the table, record ID, operation, old/new JSON snapshots, authenticated actor when available, and timestamp.
 
-_For each exposed table, document enabled RLS, policies by operation and role, ownership rules, and negative tests._
+Authenticated application roles receive no direct insert, update, or delete grant on this table. Security-definer triggers write audit rows.
 
-## Audit history
+## Row Level Security
 
-_Document audited actions, actor attribution, before/after values, timestamps, reasons, and retention._
+RLS is enabled on all Phase 1 public tables. Anonymous receives no table privileges or policies.
 
-## Constraints and integrity
+| Table | Owner/Admin | Manager | Housekeeping / Maintenance |
+| --- | --- | --- | --- |
+| `profiles` | Read all; insert/update/delete | Read all; update own non-protected fields | Read and update own non-protected fields |
+| `employees` | Read/create/update/delete | Read/create/update | Read own linked record only |
+| `apartments` | Read/create/update/delete | Read/create/update | Read only while active |
+| `audit_log` | Read | Read | No access |
 
-_Document keys, uniqueness, references, enumerations, valid transitions, and concurrency safeguards._
+Helper functions (`current_app_role`, `is_active_user`, `can_manage_operations`, and `is_owner_admin`) are `SECURITY DEFINER`, use an empty search path, and are executable only by `authenticated`. This avoids recursive profile-policy evaluation while keeping the logic centralized.
 
-## Development and demo data
+### Protected-field enforcement
 
-_Document safe seed data, reset behavior, and separation from production data. Do not include real personal data or secrets._
+RLS row access alone cannot restrict individual columns safely for all update paths, so triggers provide additional enforcement:
+
+- Non-owner users cannot change `profiles.role` or `profiles.is_active`, including on their own profile.
+- Managers cannot link or unlink `employees.profile_id`.
+- Trusted database/administrative operations with no end-user JWT may perform bootstrap work.
+
+Application Server Actions also enforce roles. These checks improve error handling but do not replace RLS or triggers.
+
+## Active-user behavior
+
+Inactive profiles may read only their own profile so the application can determine that access is paused. They cannot read apartments or other operational records. The server data access layer redirects such sessions to the inactive-account screen.
+
+Deactivating an employee record does not automatically deactivate a linked login profile. They are deliberately separate security and employment decisions; access changes must be made explicitly by an Owner/Admin.
+
+## Local seed data
+
+`supabase/seed.sql` contains deterministic `.test` employee emails and sample apartments covering several statuses plus inactive records. It contains no passwords, Auth users, secrets, reservations, or later-phase workflow records.
+
+Recreate it with:
+
+```bash
+supabase db reset
+```
+
+## Safe local Auth bootstrap
+
+### Automated acceptance bootstrap
+
+The preferred repeatable acceptance setup is:
+
+```bash
+BLOOM_OPS_TEST_PASSWORD='choose-a-local-only-password' npm run bootstrap:test-users
+```
+
+This development/test-only command reads the local URL, publishable key, and service-role key from `supabase status -o env` at runtime. It refuses any non-loopback Supabase URL, requires an explicitly supplied password of at least 12 characters, and does not print or persist that password or the service-role key. Re-running it updates the same fake users and profiles instead of creating duplicates.
+
+It provisions:
+
+| Email | Role | State / employee link |
+| --- | --- | --- |
+| `owner@bloom-ops.local` | Owner/Admin | Active |
+| `manager@bloom-ops.local` | Manager | Active |
+| `housekeeping@bloom-ops.local` | Housekeeping | Active; linked to seeded Elena Rossi |
+| `maintenance@bloom-ops.local` | Maintenance | Active; linked to seeded Noah Huber |
+| `inactive@bloom-ops.local` | Housekeeping | Inactive |
+
+The bootstrap service-role key exists only in the Node process performing trusted local administration. It is never passed to the application server environment or browser bundle.
+
+### Manual first-owner bootstrap
+
+Signup is disabled. To create the first local Owner/Admin:
+
+1. Start the local Supabase stack and reset the database.
+2. Open local Supabase Studio and use Authentication → Users → Add user. Choose a local-only email and password; do not commit either.
+3. The database trigger creates an inactive Housekeeping profile.
+4. In the local Studio SQL editor, run the following after replacing the example email:
+
+```sql
+update public.profiles
+set
+  first_name = 'Local',
+  last_name = 'Owner',
+  display_name = 'Local Owner',
+  role = 'owner_admin',
+  is_active = true
+where id = (
+  select id
+  from auth.users
+  where lower(email) = lower('owner@example.test')
+);
+```
+
+5. Confirm exactly one row changed, then sign in through Bloom Ops.
+
+Additional users can be created by a trusted Supabase administrator. An active Owner/Admin must explicitly set their profile role and active state. No service-role credential belongs in the browser or repository.
+
+## Security validation
+
+`supabase/tests/database/phase_1_rls.test.sql` uses pgTAP to verify:
+
+- RLS is enabled on all four tables.
+- Owner/Admin can read apartments and create employees.
+- Manager can update apartments but cannot link employee identities.
+- Housekeeping can read apartments, cannot update them, cannot browse staff, and cannot self-promote.
+- Inactive users cannot read operational apartment data.
+
+Run against the disposable local database with `npm run db:test`. Never point these tests at production.
+
+Playwright request-level abuse tests complement pgTAP by exercising anonymous reads, restricted-role direct navigation and writes, manager attempts to change protected identity links, and inactive-account denial against the disposable local stack.
 
 ## Data retention and privacy
 
-_Document retention, archival, deletion, and access requirements when agreed._
+Phase 1 uses activation flags for normal removal from active operations. Audit entries preserve operational change history. Formal retention, data-subject handling, and audit archival periods remain decisions required before production deployment.

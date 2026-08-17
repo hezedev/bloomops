@@ -1,0 +1,42 @@
+project_id = "bloom-ops"
+
+[api]
+enabled = true
+port = 56321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 56322
+shadow_port = 56320
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[studio]
+enabled = true
+port = 56323
+api_url = "http://127.0.0.1"
+
+[local_smtp]
+enabled = true
+port = 56324
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000"]
+enable_signup = false
+minimum_password_length = 8
+
+[auth.rate_limit]
+sign_in_sign_ups = 200
+token_refresh = 300
+
+[analytics]
+enabled = true
+port = 56327
+backend = "postgres"

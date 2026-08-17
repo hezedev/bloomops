@@ -4,6 +4,44 @@
 
 This document records canonical operational workflows, their actors, states, transitions, exceptions, and audit requirements. Exact permissions and automation rules will be refined during implementation and validated before a phase is complete.
 
+Only the Phase 1 access and record-lifecycle behavior below is implemented. Apartment turnover, task, maintenance, and attendance workflows remain roadmap definitions and must not be inferred from the current status fields or navigation placeholders.
+
+## Phase 1 access lifecycle
+
+**Primary actors:** Supabase administrator, Owner/Admin, and staff user.
+
+1. A trusted administrator creates an email/password Auth user; there is no public registration.
+2. A database trigger creates an inactive Housekeeping profile regardless of user-provided metadata.
+3. An Owner/Admin assigns the intended role and explicitly activates the profile through a trusted administrative path.
+4. The user signs in. Bloom Ops validates the Auth user and active profile before opening protected routes.
+5. Every data request remains subject to RLS; every mutation repeats server authorization.
+6. Deactivating the profile removes normal operational access even if an Auth session still exists; the user sees the disabled-account route and direct protected navigation remains denied.
+
+Role and active-state changes are audited. Employee-record activation is a separate operational decision and does not implicitly grant or revoke login access.
+
+## Phase 1 apartment record lifecycle
+
+**Primary actors:** Owner/Admin, Manager, Housekeeping, and Maintenance.
+
+1. Owner/Admin or Manager creates an apartment record with its initial operational status.
+2. Any active role may view apartment records; employee roles receive read-only access.
+3. Owner/Admin or Manager may edit details and status.
+4. Owner/Admin or Manager may deactivate or reactivate the record after an explicit confirmation.
+5. Database triggers preserve all changes in audit history.
+
+Status updates in Phase 1 are manual record maintenance. They do not create housekeeping, maintenance, reservation, or task workflows.
+
+## Phase 1 employee record lifecycle
+
+**Primary actors:** Owner/Admin and Manager.
+
+1. Owner/Admin or Manager creates an employee operations record without credentials or application access.
+2. Owner/Admin or Manager may view and edit allowed employment fields or activate/deactivate the record. A linked Housekeeping or Maintenance user may view only their own employee information through the read-only `My profile` route.
+3. Only Owner/Admin may link the employee record to an Auth profile through a trusted path.
+4. Database triggers preserve changes in audit history.
+
+Schedules, attendance, timesheets, payroll, and task assignment are not part of this lifecycle.
+
 ## Apartment turnover
 
 **Primary actors:** Manager, Housekeeping employee, and inspector/authorized manager.
