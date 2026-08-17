@@ -9,12 +9,14 @@ import { ConfirmSubmitButton } from "@/components/submit-button";
 import { requireActiveUser } from "@/lib/auth/dal";
 import { canManageOperations } from "@/lib/domain/authorization";
 import { getApartment } from "@/lib/data/apartments";
+import { listTasks } from "@/lib/data/tasks";
+import { TaskStatusPill } from "@/components/task-status";
 
 export const metadata: Metadata = { title: "Apartment details" };
 
 export default async function ApartmentDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string | string[] }> }) {
   const [{ id }, query, user] = await Promise.all([params, searchParams, requireActiveUser()]);
-  const apartment = await getApartment(id);
+  const [apartment, tasks] = await Promise.all([getApartment(id), listTasks({ apartment: id })]);
   if (!apartment) notFound();
   const canManage = canManageOperations(user.role);
   const saved = typeof query.saved === "string" ? query.saved : undefined;
@@ -34,6 +36,11 @@ export default async function ApartmentDetailPage({ params, searchParams }: { pa
         <div><span>Created</span><strong>{new Date(apartment.created_at).toLocaleDateString("en-GB")}</strong></div>
         <div><span>Last updated</span><strong>{new Date(apartment.updated_at).toLocaleString("en-GB")}</strong></div>
         <div className="detail-wide"><span>Operational notes</span><p>{apartment.notes || "No notes have been added."}</p></div>
+      </section>
+
+      <section className="panel task-section apartment-tasks">
+        <div className="panel-header"><div><p className="eyebrow">Operational work</p><h2>Recent tasks</h2></div><Link href={`/tasks?apartment=${apartment.id}`}>View all</Link></div>
+        {tasks.length === 0 ? <p className="section-empty">No tasks are associated with this apartment.</p> : <div className="related-task-list">{tasks.slice(0, 5).map((task) => <Link href={`/tasks/${task.id}`} key={task.id}><span><strong>{task.title}</strong><small>{task.assignee ? `${task.assignee.first_name} ${task.assignee.last_name}` : "Unassigned"}</small></span><TaskStatusPill status={task.status} /></Link>)}</div>}
       </section>
 
       {canManage && (

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document describes the Phase 1 data model, migration strategy, security policies, audit behavior, and safe development setup. Files in `supabase/migrations/` are the executable schema source of truth.
+This document describes the Phase 1 foundation and Phase 2 task data model, migration strategy, security policies, audit behavior, Storage boundary, and safe development setup. Files in `supabase/migrations/` are the executable schema source of truth.
 
 ## Migration strategy
 
@@ -12,6 +12,8 @@ This document describes the Phase 1 data model, migration strategy, security pol
 - Destructive changes require explicit justification, a data-preservation plan, and validation.
 
 The initial migration is `202608170001_phase_1_foundation.sql`. The forward migration `202608170002_service_role_administration.sql` grants the trusted Supabase `service_role` the table and sequence privileges needed for local administrative bootstrap while RLS continues to govern application roles.
+
+`202608170003_phase_2_task_management.sql` adds the task engine, transition/checklist enforcement, task activity, task collaboration, private attachment bucket, and all Phase 2 RLS policies.
 
 ## Schema
 
@@ -51,6 +53,16 @@ Append-only records capture inserts, updates, and deletes for profiles, employee
 
 Authenticated application roles receive no direct insert, update, or delete grant on this table. Security-definer triggers write audit rows.
 
+### Phase 2 task tables
+
+- `tasks`: title, instructions, optional apartment, flexible task type, priority, lifecycle status, creator, optional active employee assignment, due/workflow timestamps, archive state, and record timestamps.
+- `task_checklist_items`: ordered required/optional steps with completion actor and timestamp.
+- `task_comments`: immutable task-scoped author, text, and timestamp records.
+- `task_attachments`: immutable task/uploader/file metadata for private Storage objects.
+- `task_activity`: append-only material task events with actor, details, and timestamp.
+
+Priorities are `low`, `normal`, `high`, and `urgent`. Statuses are `todo`, `in_progress`, `review`, `completed`, `rejected`, and `cancelled`.
+
 ## Row Level Security
 
 RLS is enabled on all Phase 1 public tables. Anonymous receives no table privileges or policies.
@@ -61,6 +73,11 @@ RLS is enabled on all Phase 1 public tables. Anonymous receives no table privile
 | `employees` | Read/create/update/delete | Read/create/update | Read own linked record only |
 | `apartments` | Read/create/update/delete | Read/create/update | Read only while active |
 | `audit_log` | Read | Read | No access |
+| `tasks` | All visible; create/update | All visible; create/update | Assigned active tasks only; workflow update only |
+| `task_checklist_items` | Manage/read permitted tasks | Manage/read permitted tasks | Read assigned; complete while in progress |
+| `task_comments` | Read/add on permitted tasks | Read/add on permitted tasks | Read/add on assigned tasks |
+| `task_attachments` | Read/add/remove on permitted tasks | Read/add/remove on permitted tasks | Read/add assigned; remove own |
+| `task_activity` | Read all task activity | Read all task activity | Read assigned task activity |
 
 Helper functions (`current_app_role`, `is_active_user`, `can_manage_operations`, and `is_owner_admin`) are `SECURITY DEFINER`, use an empty search path, and are executable only by `authenticated`. This avoids recursive profile-policy evaluation while keeping the logic centralized.
 
@@ -73,6 +90,21 @@ RLS row access alone cannot restrict individual columns safely for all update pa
 - Trusted database/administrative operations with no end-user JWT may perform bootstrap work.
 
 Application Server Actions also enforce roles. These checks improve error handling but do not replace RLS or triggers.
+
+### Task integrity enforcement
+
+- Only active employees may be assigned; Phase 2 does not restrict assignment by department.
+- New tasks begin in `todo`.
+- Valid transitions are enforced by `is_valid_task_transition` and `enforce_task_write`, not arbitrary client updates.
+- Assigned employees can only start, submit for review, or resume rejected work on their own tasks.
+- Only management can review, reject, complete, cancel, reassign, edit task fields, or archive terminal work.
+- Required checklist items must be complete before review or completion.
+- Checklist structure is editable by management only before work or after rejection; completion metadata is database managed.
+- Completed/cancelled task content is immutable. Only terminal tasks may be archived.
+
+### Private task image storage
+
+The `task-attachments` bucket is private. Its Storage RLS reads the task ID and uploader ID from `<task-id>/<uploader-id>/<unique-file-name>`, repeats task access checks, and prevents cross-task reads. JPEG, PNG, and WebP files are limited to 5 MB. The application stores metadata separately and creates short-lived signed URLs only after task authorization succeeds.
 
 ## Active-user behavior
 
@@ -144,13 +176,15 @@ Additional users can be created by a trusted Supabase administrator. An active O
 
 ## Security validation
 
-`supabase/tests/database/phase_1_rls.test.sql` uses pgTAP to verify:
+The pgTAP suites verify:
 
 - RLS is enabled on all four tables.
 - Owner/Admin can read apartments and create employees.
 - Manager can update apartments but cannot link employee identities.
 - Housekeeping can read apartments, cannot update them, cannot browse staff, and cannot self-promote.
 - Inactive users cannot read operational apartment data.
+- Phase 2 RLS on all five task tables and the private bucket.
+- Owner/manager capabilities, active assignment, Housekeeping/Maintenance isolation, protected transitions, required checklists, comment/attachment/object isolation, archiving, and immutable history.
 
 Run against the disposable local database with `npm run db:test`. Never point these tests at production.
 

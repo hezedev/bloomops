@@ -19,7 +19,7 @@ const childEnvironment = {
 };
 delete childEnvironment.NO_COLOR;
 
-const result = spawnSync("npx", ["playwright", "test"], {
+const result = spawnSync("npx", ["playwright", "test", ...process.argv.slice(2)], {
   cwd: process.cwd(),
   stdio: "inherit",
   env: childEnvironment,

@@ -4,7 +4,7 @@ Bloom Ops is an internal operations platform for Bloom Living's serviced apartme
 
 ## Current status
 
-Phase 1 — Foundation is **complete**. The repository contains the Supabase schema and RLS foundation, email/password login, protected responsive shell, apartment management, staff records, development seed data, audit history, and automated unit, database-security, and browser acceptance validation. Later-phase destinations are visible only as honest placeholders; none of their functionality is implemented.
+Phase 1 — Foundation and Phase 2 — Task Management are **complete**. The repository contains the secure Supabase/Next.js foundation plus auditable operational tasks with assignment, checklists, comments, private images, review/rejection, filtering, and role-specific manager/employee experiences. Phase 3 and later destinations remain honest placeholders.
 
 The canonical six-phase roadmap, acceptance criteria, and validation record live in [`PROJECT_PLAN.md`](PROJECT_PLAN.md).
 
@@ -20,6 +20,16 @@ The canonical six-phase roadmap, acceptance criteria, and validation record live
 - Safe local seed data and pgTAP RLS tests
 - Idempotent local-only Auth test-user bootstrap and Playwright acceptance tests
 - Loading, empty, validation, success, and error states
+
+## Phase 2 capabilities
+
+- Manager task creation, editing, active-employee assignment/reassignment, filtering, review, rejection, completion, cancellation, and terminal archiving
+- Mobile-first assigned task lists for Housekeeping and Maintenance
+- Database-enforced `todo → in_progress → review → completed` lifecycle with rejection/reopen and management-only cancellation
+- Required and optional checklist items with database-enforced review gates
+- Task-scoped comments and immutable activity history
+- Private Supabase Storage image attachments with signed access and task/user isolation
+- Optional apartment association and recent tasks on apartment details
 
 ## Requirements
 
@@ -105,7 +115,7 @@ npm run build -- --webpack
 ## Roadmap
 
 1. Foundation — complete
-2. Task Management — not started
+2. Task Management — complete
 3. Housekeeping — not started
 4. Maintenance — not started
 5. Time & Attendance — not started

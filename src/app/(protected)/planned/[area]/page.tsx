@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 const AREAS: Record<string, { title: string; phase: string; description: string }> = {
   tasks: { title: "Tasks", phase: "Phase 2", description: "Assignment, checklists, review, and task history will live here." },
@@ -11,6 +11,7 @@ const AREAS: Record<string, { title: string; phase: string; description: string 
 
 export default async function PlannedAreaPage({ params }: { params: Promise<{ area: string }> }) {
   const { area } = await params;
+  if (area === "tasks") redirect("/tasks");
   const item = AREAS[area];
   if (!item) notFound();
 

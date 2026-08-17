@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   APARTMENT_STATUSES,
   EMPLOYEE_DEPARTMENTS,
+  TASK_PRIORITIES,
 } from "@/lib/domain/constants";
 
 const optionalText = (maximum: number) =>
@@ -52,12 +53,43 @@ export const employeeSchema = z.object({
   notes: optionalText(2000),
 });
 
+const optionalUuid = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+  z.string().uuid().nullable(),
+);
+
+const optionalDateTime = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+  z.string().datetime({ local: true }).nullable(),
+);
+
+export const taskSchema = z.object({
+  title: z.string().trim().min(1, "Task title is required.").max(160),
+  instructions: optionalText(5000),
+  apartment_id: optionalUuid,
+  task_type: z.string().trim().min(1, "Task type is required.").max(80),
+  priority: z.enum(TASK_PRIORITIES),
+  assigned_employee_id: optionalUuid,
+  due_at: optionalDateTime,
+});
+
+export const taskCommentSchema = z.object({
+  body: z.string().trim().min(1, "Enter a comment.").max(2000),
+});
+
+export const checklistItemSchema = z.object({
+  description: z.string().trim().min(1, "Enter a checklist item.").max(500),
+  is_required: z.boolean(),
+});
+
 export type ApartmentInput = z.infer<typeof apartmentSchema>;
 export type EmployeeInput = z.infer<typeof employeeSchema>;
+export type TaskInput = z.infer<typeof taskSchema>;
 
 export type FormState = {
   message: string;
   fieldErrors?: Record<string, string[]>;
+  success?: boolean;
 };
 
 export const INITIAL_FORM_STATE: FormState = { message: "" };

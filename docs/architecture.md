@@ -6,9 +6,9 @@ This document describes the implemented Bloom Ops technical foundation, its trus
 
 ## Phase 1 system context
 
-Bloom Ops is an internal Next.js application backed by Supabase Auth, Postgres, and the Supabase Data API. It currently owns staff profiles, employee records, apartment records, and their audit history.
+Bloom Ops is an internal Next.js application backed by Supabase Auth, Postgres, the Supabase Data API, and a private Supabase Storage bucket. It currently owns staff profiles, employee records, apartment records, operational tasks, task collaboration/history, and their audit records.
 
-The booking engine, public website, payments, guest self-check-in, reservations, task workflows, housekeeping workflows, maintenance issues, attendance, payroll, inventory, and reporting remain outside the system.
+The booking engine, public website, payments, guest self-check-in, reservations, dedicated housekeeping workflows, maintenance issues, attendance, payroll, inventory, external notifications, and reporting remain outside the system.
 
 ## Application architecture
 
@@ -34,6 +34,12 @@ The booking engine, public website, payments, guest self-check-in, reservations,
 
 `public.apartments` is the current operational directory. It stores status but does not model reservations or later-phase work items.
 
+### Tasks
+
+`public.tasks` is the reusable Phase 2 work engine. It stores current assignment and lifecycle state while append-only `task_activity` preserves material events. Checklist, comment, and attachment metadata are task-owned child records. A task may reference an apartment, but Phase 2 never changes apartment status automatically.
+
+Assignment remains flexible across departments in Phase 2 so the engine can support general operations. Database triggers reject inactive employees. Later workflow phases may add department-specific eligibility without replacing the task model.
+
 ## Authentication and authorization
 
 1. Staff sign in with email and password through Supabase Auth.
@@ -45,7 +51,7 @@ The booking engine, public website, payments, guest self-check-in, reservations,
 
 The UI adapts to roles, but hiding controls is never treated as authorization.
 
-## Role capabilities in Phase 1
+## Role capabilities through Phase 2
 
 | Capability | Owner/Admin | Manager | Housekeeping | Maintenance |
 | --- | --- | --- | --- | --- |
@@ -55,6 +61,11 @@ The UI adapts to roles, but hiding controls is never treated as authorization.
 | Change profile roles or active access | Yes | No | No | No |
 | Link employee and Auth identities | Yes | No | No | No |
 | Read Phase 1 audit history | Yes | Yes | No | No |
+| Create/edit/assign/reassign tasks | Yes | Yes | No | No |
+| Review/reject/complete/cancel/archive tasks | Yes | Yes | No | No |
+| View tasks | All | All | Assigned only | Assigned only |
+| Start/reopen/submit assigned tasks | Yes | Yes | Yes | Yes |
+| Update checklist/add comments/images | All permitted tasks | All permitted tasks | Assigned only | Assigned only |
 
 ## Data flow and business logic
 
@@ -64,7 +75,9 @@ Server-rendered pages return explicit, limited records. Browser Supabase utiliti
 
 ## Auditability and observability
 
-Database triggers append insert, update, and delete snapshots for profiles, employees, and apartments to `audit_log`, including the authenticated actor when available. Application roles cannot update or delete audit entries. Owner/Admin and Manager may read them through RLS; no audit-log screen is in Phase 1.
+Database triggers append insert, update, and delete snapshots for profiles, employees, apartments, tasks, checklist items, comments, and attachment metadata to `audit_log`, including the authenticated actor when available. Application roles cannot update or delete audit entries. Owner/Admin and Manager may read them through RLS; no global audit-log screen is implemented.
+
+Task lifecycle events are additionally written to append-only `task_activity`. Assignment/reassignment, start, review submission, rejection, reopen, completion, cancellation, checklist completion, comments, and attachments retain actor and timestamp context. Application users receive read-only access to activity for tasks they may see.
 
 Application errors intentionally avoid exposing database details to staff. Production logging and monitoring are not configured in this local foundation and must be chosen before deployment.
 
@@ -84,13 +97,15 @@ Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are r
 
 No service-role key is used by application code. The local-only bootstrap obtains its administrative key from the running local Supabase CLI and keeps it in its Node process; the acceptance runner passes only the public URL and publishable key to Next.js.
 
+Task images use the non-public `task-attachments` bucket. Object names begin with task ID and uploader profile ID. Storage RLS repeats task access checks, uploads accept only JPEG/PNG/WebP up to 5 MB, and pages expose short-lived signed URLs rather than public object URLs.
+
 ## Current limitations
 
 - No Supabase project or deployment is configured by repository code.
 - User invitation and role administration have no application UI; they use trusted Supabase administration plus database updates.
-- Audit history is stored but has no interface.
+- The global audit log has no interface; task-specific activity is visible on task details.
 - Browser acceptance is automated with Playwright against local Supabase, including multi-role authorization abuse checks and 1440px/390px responsive coverage.
-- All later-phase navigation is a transparent placeholder and contains no simulated workflow.
+- Phase 3 and later navigation is a transparent placeholder and contains no simulated workflow.
 
 ## Architecture decisions
 

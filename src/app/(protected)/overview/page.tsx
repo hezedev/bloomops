@@ -5,12 +5,13 @@ import { requireActiveUser } from "@/lib/auth/dal";
 import { canManageOperations } from "@/lib/domain/authorization";
 import { APARTMENT_STATUS_LABELS, ROLE_LABELS } from "@/lib/domain/constants";
 import { getApartmentCounts } from "@/lib/data/apartments";
+import { taskCounts } from "@/lib/data/tasks";
 
 export const metadata: Metadata = { title: "Overview" };
 export const dynamic = "force-dynamic";
 
 export default async function OverviewPage() {
-  const [user, counts] = await Promise.all([requireActiveUser(), getApartmentCounts()]);
+  const [user, counts, tasks] = await Promise.all([requireActiveUser(), getApartmentCounts(), taskCounts()]);
   const needsAttention = counts.byStatus.cleaning_required + counts.byStatus.inspection + counts.byStatus.maintenance;
 
   return (
@@ -19,7 +20,7 @@ export default async function OverviewPage() {
         <div>
           <p className="eyebrow">Monday operations</p>
           <h1>Good to see you, {user.firstName || user.displayName}.</h1>
-          <p>Here is the current Phase 1 view of Bloom Living’s apartment records.</p>
+          <p>Here is the current view of Bloom Living’s apartments and operational work.</p>
         </div>
         <div className="identity-card">
           <span>Signed in as</span>
@@ -51,6 +52,12 @@ export default async function OverviewPage() {
         </article>
       </section>
 
+      <section className="task-overview-strip panel" aria-label="Task summary">
+        <div><p className="eyebrow">Task management</p><h2>{tasks.total} active task records</h2></div>
+        <div className="task-overview-metrics"><span><strong>{tasks.dueToday}</strong> due today</span><span className={tasks.overdue ? "text-overdue" : ""}><strong>{tasks.overdue}</strong> overdue</span><span><strong>{tasks.inProgress}</strong> in progress</span><span><strong>{tasks.review}</strong> waiting review</span></div>
+        <Link className="button button-secondary" href="/tasks">{canManageOperations(user.role) ? "Manage tasks" : "Open my tasks"}</Link>
+      </section>
+
       <div className="overview-grid">
         <section className="panel">
           <div className="panel-header">
@@ -69,11 +76,12 @@ export default async function OverviewPage() {
         </section>
 
         <aside className="panel phase-panel">
-          <p className="eyebrow">Foundation scope</p>
-          <h2>Your workspace is ready for Phase 1</h2>
-          <p>Apartment and staff records are active. Later operational workflows remain clearly marked as planned.</p>
+          <p className="eyebrow">Operations scope</p>
+          <h2>Foundation and task management are active</h2>
+          <p>Tasks now support assignment, checklists, review, comments, images, and history. Dedicated later-phase workflows remain marked as planned.</p>
           <div className="quick-actions">
             <Link className="button button-secondary" href="/apartments">Browse apartments</Link>
+            <Link className="button button-secondary" href="/tasks">Browse tasks</Link>
             {canManageOperations(user.role) && <Link className="button button-secondary" href="/staff">Browse staff</Link>}
           </div>
         </aside>

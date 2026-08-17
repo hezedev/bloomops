@@ -71,7 +71,7 @@ Nine Playwright Chromium scenarios passed for logged-out, Owner/Admin, Manager, 
 
 ## Phase 2 — Task Management
 
-**Status:** NOT STARTED
+**Status:** COMPLETE
 
 **Goal:** Deliver an auditable task system through which managers direct work and employees execute it clearly.
 
@@ -97,17 +97,21 @@ Nine Playwright Chromium scenarios passed for logged-out, Owner/Admin, Manager, 
 
 ### Validation checklist
 
-- [ ] Test every valid task transition and representative invalid transitions.
-- [ ] Test manager, assigned employee, unassigned employee, and cross-role permissions.
-- [ ] Verify assignment/reassignment, review, rejection/reopening, cancellation, and audit history.
-- [ ] Verify checklist, comment, attachment, photo, filter, and search behavior.
-- [ ] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
-- [ ] Test representative mobile employee and desktop manager workflows.
-- [ ] Run `git diff --check`.
+- [x] Test every valid task transition and representative invalid transitions.
+- [x] Test manager, assigned employee, unassigned employee, and cross-role permissions.
+- [x] Verify assignment/reassignment, review, rejection/reopening, cancellation, and audit history.
+- [x] Verify checklist, comment, attachment, photo, filter, and search behavior.
+- [x] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
+- [x] Test representative mobile employee and desktop manager workflows.
+- [x] Run `git diff --check`.
 
 ### Completion notes
 
-_To be completed after validation._
+Phase 2 completed locally on 2026-08-17. Added a reusable task model with optional apartment association, active-employee assignment/reassignment, priorities, due dates, lifecycle timestamps, terminal archiving, ordered required/optional checklists, immutable comments and task activity, and private task image metadata/Storage. Department assignment remains intentionally flexible in Phase 2; later workflow phases may add eligibility rules without replacing this engine.
+
+Database triggers and RLS enforce active assignment, the documented `todo → in_progress → review → completed` lifecycle, `review → rejected → in_progress`, management-only cancellation/review/reassignment, required-checklist gates, assigned-employee isolation, private Storage access, terminal immutability, and append-only history. The responsive application now provides manager task filters/create/edit/review controls, mobile-first employee work, task collaboration/evidence/history, overview indicators, and apartment task links without automatic apartment-status changes.
+
+Final clean validation passed all three migrations and seed data, local fake-user bootstrap, schema lint, 55 pgTAP checks (13 Phase 1 + 42 Phase 2), 16 domain tests (10 Phase 1 + 6 Phase 2), ESLint, TypeScript, the Webpack production build, 14 Playwright Chromium scenarios (9 Phase 1 + 5 Phase 2), screenshot inspection at 1440px and 390px, secret/boundary scans, repository inspection, and `git diff --check`. The standard Turbopack build remains blocked only by the documented sandbox prohibition on binding its internal helper port; the Webpack build reports no application defect. Phase 3 remains `NOT STARTED`.
 
 **Commit SHA:** `TBD`
 

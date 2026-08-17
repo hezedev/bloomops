@@ -14,7 +14,7 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { label: "Overview", href: "/overview", mark: "O" },
   { label: "Apartments", href: "/apartments", mark: "A" },
-  { label: "Tasks", href: "/planned/tasks", mark: "T", future: true },
+  { label: "Tasks", href: "/tasks", mark: "T" },
   { label: "Housekeeping", href: "/planned/housekeeping", mark: "H", future: true },
   { label: "Maintenance", href: "/planned/maintenance", mark: "M", future: true },
   { label: "Staff", href: "/staff", mark: "S", managerOnly: true },

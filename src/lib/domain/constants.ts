@@ -2,6 +2,9 @@ import type {
   ApartmentStatus,
   AppRole,
   EmployeeDepartment,
+  TaskActivityType,
+  TaskPriority,
+  TaskStatus,
 } from "@/types/database";
 
 export const APP_ROLES: readonly AppRole[] = [
@@ -52,4 +55,52 @@ export const DEPARTMENT_LABELS: Record<EmployeeDepartment, string> = {
   housekeeping: "Housekeeping",
   maintenance: "Maintenance",
   operations: "Operations",
+};
+
+export const TASK_PRIORITIES: readonly TaskPriority[] = [
+  "low",
+  "normal",
+  "high",
+  "urgent",
+];
+
+export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
+  low: "Low",
+  normal: "Normal",
+  high: "High",
+  urgent: "Urgent",
+};
+
+export const TASK_STATUSES: readonly TaskStatus[] = [
+  "todo",
+  "in_progress",
+  "review",
+  "completed",
+  "rejected",
+  "cancelled",
+];
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: "To do",
+  in_progress: "In progress",
+  review: "Waiting for review",
+  completed: "Completed",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+};
+
+export const TASK_ACTIVITY_LABELS: Record<TaskActivityType, string> = {
+  created: "Task created",
+  assigned: "Task assigned",
+  reassigned: "Task reassigned",
+  unassigned: "Task unassigned",
+  started: "Work started",
+  submitted_review: "Submitted for review",
+  rejected: "Review rejected",
+  reopened: "Work reopened",
+  completed: "Task completed",
+  cancelled: "Task cancelled",
+  checklist_completed: "Checklist item completed",
+  comment_added: "Comment added",
+  attachment_added: "Image attached",
 };

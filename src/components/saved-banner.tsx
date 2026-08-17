@@ -3,6 +3,14 @@ const MESSAGES: Record<string, string> = {
   updated: "Changes saved successfully.",
   activated: "Record activated successfully.",
   deactivated: "Record deactivated successfully.",
+  todo: "Task returned to To Do.",
+  in_progress: "Task work is now in progress.",
+  review: "Task submitted for review.",
+  completed: "Task completed successfully.",
+  rejected: "Task rejected with feedback.",
+  cancelled: "Task cancelled.",
+  archived: "Task archived from active lists.",
+  restored: "Task restored to active lists.",
 };
 
 export function SavedBanner({ value }: { value?: string }) {

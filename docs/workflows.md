@@ -4,7 +4,7 @@
 
 This document records canonical operational workflows, their actors, states, transitions, exceptions, and audit requirements. Exact permissions and automation rules will be refined during implementation and validated before a phase is complete.
 
-Only the Phase 1 access and record-lifecycle behavior below is implemented. Apartment turnover, task, maintenance, and attendance workflows remain roadmap definitions and must not be inferred from the current status fields or navigation placeholders.
+The Phase 1 foundation and general Phase 2 task lifecycle below are implemented. Dedicated apartment turnover, maintenance, and attendance workflows remain roadmap definitions and must not be inferred from task categories, apartment statuses, or navigation placeholders.
 
 ## Phase 1 access lifecycle
 
@@ -48,7 +48,7 @@ Schedules, attendance, timesheets, payroll, and task assignment are not part of 
 
 **Core flow:** Checkout → Cleaning Required → Assigned → Cleaning → Review/Inspection → Ready
 
-### Initial behavior
+### Implemented Phase 2 behavior
 
 1. A checkout or authorized manual action marks the apartment `Cleaning Required` and queues required cleaning work.
 2. A manager assigns the work to an eligible cleaner.
@@ -82,13 +82,25 @@ _Record assignments, state changes, checklist results, evidence, inspection outc
 5. A manager approves it as `Completed` or rejects/reopens it with an actionable reason.
 6. Authorized cancellation closes work without presenting it as completed.
 
+Only active employees can be assigned. Assignment is intentionally department-flexible during Phase 2. Employees can see only tasks assigned through their linked employee identity; management sees all tasks. Management may create unassigned tasks, reassign active work, and archive only completed/cancelled records.
+
+The enforced transitions are:
+
+- `todo → in_progress`
+- `in_progress → review`
+- `review → completed`
+- `review → rejected → in_progress`
+- `todo`, `in_progress`, `review`, or `rejected → cancelled` by management
+
+Completed and cancelled tasks cannot return to active work. Required checklist items gate review/completion. Rejection requires a comment reason. Task activity is append-only and records assignment and material workflow events. Comments and private images are visible only to task-authorized users.
+
 ### Future decisions and exceptions
 
-_Define required fields by task type, approval rules, overdue behavior, reassignment during active work, and notifications._
+_Define department-specific eligibility, automatic assignment, notification delivery, workflow-specific evidence rules, and any deliberate terminal reopen policy in later phases._
 
 ### Audit requirements
 
-_Record creation, assignment, status, priority, due-date, checklist, evidence, comment, approval, rejection, and cancellation changes._
+Creation, assignment/reassignment, lifecycle transitions, checklist completion, comments, and attachments are recorded in task activity. Task-row and child-record mutations also retain database audit snapshots.
 
 ## Maintenance lifecycle
 
