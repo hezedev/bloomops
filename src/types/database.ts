@@ -53,6 +53,15 @@ export type TaskActivityType =
   | "comment_added"
   | "attachment_added";
 
+export type CleaningType = "checkout" | "routine" | "deep" | "linen_service";
+export type HousekeepingPhotoContext =
+  | "general"
+  | "bedroom"
+  | "bathroom"
+  | "kitchen"
+  | "damage"
+  | "final_condition";
+
 export type Profile = {
   id: string;
   first_name: string;
@@ -141,7 +150,43 @@ export type TaskAttachment = {
   file_name: string;
   mime_type: "image/jpeg" | "image/png" | "image/webp";
   size_bytes: number;
+  housekeeping_context: HousekeepingPhotoContext | null;
   created_at: string;
+};
+
+export type HousekeepingChecklistTemplate = {
+  id: string;
+  name: string;
+  cleaning_type: CleaningType;
+  description: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type HousekeepingChecklistTemplateItem = {
+  id: string;
+  template_id: string;
+  description: string;
+  position: number;
+  is_required: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type HousekeepingJob = {
+  id: string;
+  task_id: string;
+  apartment_id: string;
+  cleaning_type: CleaningType;
+  template_id: string | null;
+  template_name_snapshot: string;
+  previous_apartment_status: ApartmentStatus;
+  requires_final_photo: boolean;
+  inspected_by: string | null;
+  inspected_at: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
 export type TaskActivity = {
@@ -214,10 +259,25 @@ export type Database = {
       >;
       task_attachments: TableDefinition<
         TaskAttachment,
-        Omit<TaskAttachment, "id" | "created_at"> & Partial<Pick<TaskAttachment, "id" | "created_at">>,
+        Omit<TaskAttachment, "id" | "created_at" | "housekeeping_context"> & Partial<Pick<TaskAttachment, "id" | "created_at" | "housekeeping_context">>,
         never
       >;
       task_activity: TableDefinition<TaskActivity, never, never>;
+      housekeeping_checklist_templates: TableDefinition<
+        HousekeepingChecklistTemplate,
+        Omit<HousekeepingChecklistTemplate, "id" | "created_at" | "updated_at"> & Partial<Pick<HousekeepingChecklistTemplate, "id" | "created_at" | "updated_at">>,
+        Partial<Omit<HousekeepingChecklistTemplate, "id" | "created_at" | "updated_at">>
+      >;
+      housekeeping_checklist_template_items: TableDefinition<
+        HousekeepingChecklistTemplateItem,
+        Omit<HousekeepingChecklistTemplateItem, "id" | "created_at" | "updated_at"> & Partial<Pick<HousekeepingChecklistTemplateItem, "id" | "created_at" | "updated_at">>,
+        Partial<Omit<HousekeepingChecklistTemplateItem, "id" | "created_at" | "updated_at">>
+      >;
+      housekeeping_jobs: TableDefinition<
+        HousekeepingJob,
+        Omit<HousekeepingJob, "id" | "inspected_by" | "inspected_at" | "created_at" | "updated_at"> & Partial<Pick<HousekeepingJob, "id" | "inspected_by" | "inspected_at" | "created_at" | "updated_at">>,
+        Partial<Pick<HousekeepingJob, "inspected_by" | "inspected_at">>
+      >;
     };
     Views: Record<string, never>;
     Functions: {
@@ -242,6 +302,37 @@ export type Database = {
         };
         Returns: undefined;
       };
+      create_housekeeping_job: {
+        Args: {
+          target_apartment_id: string;
+          selected_cleaning_type: CleaningType;
+          selected_template_id: string;
+          assigned_cleaner_id: string | null;
+          task_priority_value: TaskPriority;
+          task_due_at: string | null;
+          task_instructions: string;
+          final_photo_required?: boolean;
+        };
+        Returns: string;
+      };
+      create_housekeeping_template: {
+        Args: {
+          template_name: string;
+          template_cleaning_type: CleaningType;
+          template_description: string;
+          required_items: string[];
+          optional_items: string[];
+        };
+        Returns: string;
+      };
+      transition_housekeeping_job: {
+        Args: {
+          target_task_id: string;
+          next_status: TaskStatus;
+          transition_note?: string | null;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
       app_role: AppRole;
@@ -250,6 +341,8 @@ export type Database = {
       task_priority: TaskPriority;
       task_status: TaskStatus;
       task_activity_type: TaskActivityType;
+      cleaning_type: CleaningType;
+      housekeeping_photo_context: HousekeepingPhotoContext;
     };
     CompositeTypes: Record<string, never>;
   };

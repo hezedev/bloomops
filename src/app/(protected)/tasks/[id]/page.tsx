@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import {
   deleteChecklistItemAction,
@@ -17,6 +18,7 @@ import { canManageOperations } from "@/lib/domain/authorization";
 import { TASK_ACTIVITY_LABELS } from "@/lib/domain/constants";
 import { allowedTaskTransitions } from "@/lib/domain/task-lifecycle";
 import { getTaskDetail } from "@/lib/data/tasks";
+import { isHousekeepingTask } from "@/lib/data/housekeeping";
 import type { TaskStatus } from "@/types/database";
 
 export const metadata: Metadata = { title: "Task details" };
@@ -39,6 +41,7 @@ export default async function TaskDetailPage({
 }) {
   const [{ id }, query, user] = await Promise.all([params, searchParams, requireActiveUser()]);
   const task = await getTaskDetail(id);
+  if (await isHousekeepingTask(id)) redirect(`/housekeeping/${id}`);
   const canManage = canManageOperations(user.role);
   const actor = canManage ? "management" : "assigned_employee";
   const transitions = allowedTaskTransitions(task.status, actor);

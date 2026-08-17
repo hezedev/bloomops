@@ -4,6 +4,7 @@ import {
   APARTMENT_STATUSES,
   EMPLOYEE_DEPARTMENTS,
   TASK_PRIORITIES,
+  CLEANING_TYPES,
 } from "@/lib/domain/constants";
 
 const optionalText = (maximum: number) =>
@@ -82,9 +83,21 @@ export const checklistItemSchema = z.object({
   is_required: z.boolean(),
 });
 
+export const housekeepingJobSchema = z.object({
+  apartment_id: z.string().uuid("Choose an apartment."),
+  cleaning_type: z.enum(CLEANING_TYPES),
+  template_id: z.string().uuid("Choose a checklist template."),
+  assigned_employee_id: optionalUuid,
+  priority: z.enum(TASK_PRIORITIES),
+  due_at: optionalDateTime,
+  instructions: optionalText(5000),
+  requires_final_photo: z.boolean(),
+});
+
 export type ApartmentInput = z.infer<typeof apartmentSchema>;
 export type EmployeeInput = z.infer<typeof employeeSchema>;
 export type TaskInput = z.infer<typeof taskSchema>;
+export type HousekeepingJobInput = z.infer<typeof housekeepingJobSchema>;
 
 export type FormState = {
   message: string;

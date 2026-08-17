@@ -29,7 +29,7 @@ export type TaskFilters = {
 };
 
 export type TaskSummary = Task & {
-  apartment: Pick<Apartment, "id" | "name"> | null;
+  apartment: Pick<Apartment, "id" | "name" | "status" | "notes"> | null;
   assignee: Pick<Employee, "id" | "first_name" | "last_name" | "department"> | null;
   overdue: boolean;
   dueToday: boolean;
@@ -49,7 +49,7 @@ function cleanSearch(value: string): string {
 async function supportingRecords() {
   const supabase = await createClient();
   const [{ data: apartments }, { data: employees }] = await Promise.all([
-    supabase.from("apartments").select("id, name").order("name"),
+    supabase.from("apartments").select("id, name, status, notes").order("name"),
     supabase
       .from("employees")
       .select("id, first_name, last_name, department, is_active")

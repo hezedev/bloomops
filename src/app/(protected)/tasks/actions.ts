@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { requireActiveUser, requireManager } from "@/lib/auth/dal";
 import { canManageOperations } from "@/lib/domain/authorization";
+import { HOUSEKEEPING_PHOTO_CONTEXTS } from "@/lib/domain/constants";
 import { canTransitionTask } from "@/lib/domain/task-lifecycle";
 import {
   checklistItemSchema,
@@ -14,7 +15,7 @@ import {
   taskSchema,
 } from "@/lib/domain/validation";
 import { createClient } from "@/lib/supabase/server";
-import type { TaskStatus } from "@/types/database";
+import type { HousekeepingPhotoContext, TaskStatus } from "@/types/database";
 
 const idSchema = z.string().uuid();
 const imageTypes = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -207,6 +208,10 @@ export async function uploadTaskAttachmentAction(
   if (file.size > 5 * 1024 * 1024) return { message: "Images must be 5 MB or smaller." };
 
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-120) || "task-image";
+  const rawContext = String(formData.get("housekeeping_context") ?? "");
+  const housekeepingContext = HOUSEKEEPING_PHOTO_CONTEXTS.includes(rawContext as HousekeepingPhotoContext)
+    ? rawContext as HousekeepingPhotoContext
+    : null;
   const path = `${taskId}/${user.id}/${crypto.randomUUID()}-${safeName}`;
   const supabase = await createClient();
   const { error: uploadError } = await supabase.storage.from("task-attachments").upload(path, file, { contentType: file.type, upsert: false });
@@ -219,6 +224,7 @@ export async function uploadTaskAttachmentAction(
     file_name: file.name.slice(0, 255),
     mime_type: file.type as (typeof imageTypes)[number],
     size_bytes: file.size,
+    housekeeping_context: housekeepingContext,
   });
   if (metadataError) {
     await supabase.storage.from("task-attachments").remove([path]);

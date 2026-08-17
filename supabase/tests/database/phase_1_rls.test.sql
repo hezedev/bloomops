@@ -56,7 +56,7 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000001', true);
 select results_eq(
   'select count(*)::bigint from public.apartments',
-  array[5::bigint],
+  array[7::bigint],
   'owner/admin can read apartments'
 );
 select results_eq(
@@ -89,7 +89,7 @@ select throws_ok(
 select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000003', true);
 select results_eq(
   'select count(*)::bigint from public.apartments',
-  array[5::bigint],
+  array[7::bigint],
   'housekeeping can read apartments'
 );
 select results_eq(

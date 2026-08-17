@@ -238,6 +238,11 @@ test("validation, empty apartment, and empty staff states are reachable", async 
   await page.getByRole("button", { name: "Create apartment" }).click();
   await expect(page.locator(".notice-error")).toContainText("Check the highlighted fields");
 
+  // Phase 3 seed jobs intentionally protect their apartments. Remove disposable
+  // local work first so this foundation-level empty-state check remains valid.
+  const { error: taskCleanupError } = await admin.from("tasks").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  expect(taskCleanupError).toBeNull();
+
   const { data: apartments, error: apartmentReadError } = await admin.from("apartments").select("*");
   expect(apartmentReadError).toBeNull();
   try {

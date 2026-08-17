@@ -4,7 +4,7 @@
 
 This document records canonical operational workflows, their actors, states, transitions, exceptions, and audit requirements. Exact permissions and automation rules will be refined during implementation and validated before a phase is complete.
 
-The Phase 1 foundation and general Phase 2 task lifecycle below are implemented. Dedicated apartment turnover, maintenance, and attendance workflows remain roadmap definitions and must not be inferred from task categories, apartment statuses, or navigation placeholders.
+The Phase 1 foundation, Phase 2 task lifecycle, and Phase 3 apartment turnover workflow below are implemented. Maintenance and attendance remain roadmap definitions and must not be inferred from task categories, apartment statuses, or navigation placeholders.
 
 ## Phase 1 access lifecycle
 
@@ -48,7 +48,7 @@ Schedules, attendance, timesheets, payroll, and task assignment are not part of 
 
 **Core flow:** Checkout → Cleaning Required → Assigned → Cleaning → Review/Inspection → Ready
 
-### Implemented Phase 2 behavior
+### Implemented Phase 3 behavior
 
 1. A checkout or authorized manual action marks the apartment `Cleaning Required` and queues required cleaning work.
 2. A manager assigns the work to an eligible cleaner.
@@ -57,13 +57,17 @@ Schedules, attendance, timesheets, payroll, and task assignment are not part of 
 5. Approval marks the cleaning complete and the apartment `Ready`.
 6. Rejection records a reason, returns the work for rework, and prevents the apartment from becoming `Ready`.
 
+Management manually creates checkout, routine, deep, or linen-service work; reservation/checkout automation is intentionally absent. Creation snapshots a reusable checklist into the generic task, rejects a second active cleaning job for the apartment, and moves the apartment to `Cleaning Required`. Only active Housekeeping employees are eligible assignees.
+
+Required checklist steps and configured final-condition evidence gate inspection submission. A rejected cleaner resumes through the existing `rejected → in_progress` task transition. Cancelling an unstarted job restores the captured prior apartment state; cancelling after work starts leaves it `Cleaning Required`. Generic task transitions, direct task status writes, and apartment-status overrides cannot bypass the synchronized workflow.
+
 ### Future decisions and exceptions
 
-_Define integration triggers, reassignment, cancellation, concurrent maintenance, stale updates, manual overrides, and notifications._
+Reservation/checkout triggers, external notifications, concurrent maintenance coordination, and exceptional manual-override policy remain out of scope.
 
 ### Audit requirements
 
-_Record assignments, state changes, checklist results, evidence, inspection outcomes, actors, and timestamps._
+Assignments, task/apartment state changes, checklist completion, evidence, comments, rejection reasons, and inspection actor/time are retained through task activity and database audit records.
 
 ## Task lifecycle
 

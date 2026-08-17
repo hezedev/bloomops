@@ -10,13 +10,14 @@ import { requireActiveUser } from "@/lib/auth/dal";
 import { canManageOperations } from "@/lib/domain/authorization";
 import { getApartment } from "@/lib/data/apartments";
 import { listTasks } from "@/lib/data/tasks";
+import { listHousekeepingJobs } from "@/lib/data/housekeeping";
 import { TaskStatusPill } from "@/components/task-status";
 
 export const metadata: Metadata = { title: "Apartment details" };
 
 export default async function ApartmentDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string | string[] }> }) {
   const [{ id }, query, user] = await Promise.all([params, searchParams, requireActiveUser()]);
-  const [apartment, tasks] = await Promise.all([getApartment(id), listTasks({ apartment: id })]);
+  const [apartment, tasks, cleaningJobs] = await Promise.all([getApartment(id), listTasks({ apartment: id }), listHousekeepingJobs({ apartment: id })]);
   if (!apartment) notFound();
   const canManage = canManageOperations(user.role);
   const saved = typeof query.saved === "string" ? query.saved : undefined;
@@ -39,8 +40,13 @@ export default async function ApartmentDetailPage({ params, searchParams }: { pa
       </section>
 
       <section className="panel task-section apartment-tasks">
+        <div className="panel-header"><div><p className="eyebrow">Apartment readiness</p><h2>Housekeeping</h2></div><Link href={`/housekeeping?apartment=${apartment.id}`}>View cleaning history</Link></div>
+        {cleaningJobs.length === 0 ? <p className="section-empty">No housekeeping jobs are associated with this apartment.</p> : <div className="apartment-housekeeping-summary">{cleaningJobs.slice(0, 3).map((job, index) => { const completed = job.task.checklist.filter((item) => item.is_completed).length; const isActive = !["completed", "cancelled"].includes(job.task.status); return <Link href={`/housekeeping/${job.task_id}`} key={job.id}><span><small>{index === 0 && isActive ? "Current cleaning job" : "Cleaning history"}</small><strong>{job.template_name_snapshot}</strong><span>{job.task.assignee ? `${job.task.assignee.first_name} ${job.task.assignee.last_name}` : "Unassigned"} · {completed}/{job.task.checklist.length} checklist</span></span><TaskStatusPill status={job.task.status} /></Link>; })}</div>}
+      </section>
+
+      <section className="panel task-section apartment-tasks">
         <div className="panel-header"><div><p className="eyebrow">Operational work</p><h2>Recent tasks</h2></div><Link href={`/tasks?apartment=${apartment.id}`}>View all</Link></div>
-        {tasks.length === 0 ? <p className="section-empty">No tasks are associated with this apartment.</p> : <div className="related-task-list">{tasks.slice(0, 5).map((task) => <Link href={`/tasks/${task.id}`} key={task.id}><span><strong>{task.title}</strong><small>{task.assignee ? `${task.assignee.first_name} ${task.assignee.last_name}` : "Unassigned"}</small></span><TaskStatusPill status={task.status} /></Link>)}</div>}
+        {tasks.length === 0 ? <p className="section-empty">No tasks are associated with this apartment.</p> : <div className="related-task-list">{tasks.slice(0, 5).map((task) => <Link href={task.task_type === "Housekeeping" ? `/housekeeping/${task.id}` : `/tasks/${task.id}`} key={task.id}><span><strong>{task.title}</strong><small>{task.task_type === "Housekeeping" ? "Cleaning history · " : ""}{task.assignee ? `${task.assignee.first_name} ${task.assignee.last_name}` : "Unassigned"}</small></span><TaskStatusPill status={task.status} /></Link>)}</div>}
       </section>
 
       {canManage && (

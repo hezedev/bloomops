@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document describes the Phase 1 foundation and Phase 2 task data model, migration strategy, security policies, audit behavior, Storage boundary, and safe development setup. Files in `supabase/migrations/` are the executable schema source of truth.
+This document describes the Phase 1 foundation, Phase 2 task engine, Phase 3 housekeeping extension, security policies, audit behavior, Storage boundary, and safe development setup. Files in `supabase/migrations/` are the executable schema source of truth.
 
 ## Migration strategy
 
@@ -14,6 +14,8 @@ This document describes the Phase 1 foundation and Phase 2 task data model, migr
 The initial migration is `202608170001_phase_1_foundation.sql`. The forward migration `202608170002_service_role_administration.sql` grants the trusted Supabase `service_role` the table and sequence privileges needed for local administrative bootstrap while RLS continues to govern application roles.
 
 `202608170003_phase_2_task_management.sql` adds the task engine, transition/checklist enforcement, task activity, task collaboration, private attachment bucket, and all Phase 2 RLS policies.
+
+`202608170004_phase_3_housekeeping.sql` adds cleaning types, checklist templates, the task-linked housekeeping job extension, photo context, guarded apartment synchronization, workflow RPCs, Phase 3 RLS, and representative templates.
 
 ## Schema
 
@@ -63,6 +65,14 @@ Authenticated application roles receive no direct insert, update, or delete gran
 
 Priorities are `low`, `normal`, `high`, and `urgent`. Statuses are `todo`, `in_progress`, `review`, `completed`, `rejected`, and `cancelled`.
 
+### Phase 3 housekeeping tables
+
+- `housekeeping_checklist_templates`: reusable active/inactive standards keyed by cleaning type.
+- `housekeeping_checklist_template_items`: stable ordered required/optional template steps.
+- `housekeeping_jobs`: one-to-one task extension with required apartment, cleaning type, template identity/name snapshot, prior apartment state, evidence setting, and inspection actor/time.
+
+Cleaning types are `checkout`, `routine`, `deep`, and `linen_service`. Instantiated steps live in `task_checklist_items`, so template changes never mutate existing work. `task_attachments.housekeeping_context` optionally classifies cleaning evidence while retaining Phase 2 Storage security.
+
 ## Row Level Security
 
 RLS is enabled on all Phase 1 public tables. Anonymous receives no table privileges or policies.
@@ -78,6 +88,8 @@ RLS is enabled on all Phase 1 public tables. Anonymous receives no table privile
 | `task_comments` | Read/add on permitted tasks | Read/add on permitted tasks | Read/add on assigned tasks |
 | `task_attachments` | Read/add/remove on permitted tasks | Read/add/remove on permitted tasks | Read/add assigned; remove own |
 | `task_activity` | Read all task activity | Read all task activity | Read assigned task activity |
+| Housekeeping templates/items | Read/manage | Read/manage | Read only while active |
+| `housekeeping_jobs` | Read/create/update | Read/create/update | Assigned Housekeeping only; Maintenance none |
 
 Helper functions (`current_app_role`, `is_active_user`, `can_manage_operations`, and `is_owner_admin`) are `SECURITY DEFINER`, use an empty search path, and are executable only by `authenticated`. This avoids recursive profile-policy evaluation while keeping the logic centralized.
 
@@ -106,6 +118,17 @@ Application Server Actions also enforce roles. These checks improve error handli
 
 The `task-attachments` bucket is private. Its Storage RLS reads the task ID and uploader ID from `<task-id>/<uploader-id>/<unique-file-name>`, repeats task access checks, and prevents cross-task reads. JPEG, PNG, and WebP files are limited to 5 MB. The application stores metadata separately and creates short-lived signed URLs only after task authorization succeeds.
 
+### Housekeeping integrity enforcement
+
+- Job creation is management-only, takes a transaction advisory lock per apartment, rejects conflicting active jobs, snapshots the selected active same-type template, and sets the apartment to `cleaning_required` atomically.
+- Only active Housekeeping employees may be assigned to housekeeping jobs.
+- Housekeeping task status changes must use `transition_housekeeping_job`; the generic task RPC and direct updates are blocked.
+- Start, inspection submission, approval, rejection, and cancellation synchronize apartment state in the same database transaction.
+- Required checklist completion and, when configured, a `final_condition` image gate inspection submission.
+- Only management may approve/reject inspection. Cleaners cannot self-approve or set an apartment Ready.
+- Manual apartment status changes are blocked while an active housekeeping job controls that apartment.
+- Cancelling an unstarted job restores its recorded prior state; cancelling started work leaves the apartment `cleaning_required`.
+
 ## Active-user behavior
 
 Inactive profiles may read only their own profile so the application can determine that access is paused. They cannot read apartments or other operational records. The server data access layer redirects such sessions to the inactive-account screen.
@@ -114,7 +137,7 @@ Deactivating an employee record does not automatically deactivate a linked login
 
 ## Local seed data
 
-`supabase/seed.sql` contains deterministic `.test` employee emails and sample apartments covering several statuses plus inactive records. It contains no passwords, Auth users, secrets, reservations, or later-phase workflow records.
+`supabase/seed.sql` contains deterministic `.test` employee emails, apartments covering operational states, and four reusable housekeeping templates. It contains no passwords, Auth users, secrets, reservations, or later-phase workflow records. The local Auth bootstrap adds task-linked housekeeping scenarios after the fake manager and cleaner identities exist.
 
 Recreate it with:
 
@@ -185,6 +208,7 @@ The pgTAP suites verify:
 - Inactive users cannot read operational apartment data.
 - Phase 2 RLS on all five task tables and the private bucket.
 - Owner/manager capabilities, active assignment, Housekeeping/Maintenance isolation, protected transitions, required checklists, comment/attachment/object isolation, archiving, and immutable history.
+- Phase 3 template snapshots, active-job conflicts, cleaner eligibility, direct-bypass protection, photo/checklist gates, apartment-state synchronization, inspection/rework, cancellation, and Maintenance isolation.
 
 Run against the disposable local database with `npm run db:test`. Never point these tests at production.
 

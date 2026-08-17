@@ -5,6 +5,7 @@ import { updateTaskAction } from "@/app/(protected)/tasks/actions";
 import { TaskForm } from "@/components/task-form";
 import { requireManager } from "@/lib/auth/dal";
 import { getTaskDetail, listTaskOptions } from "@/lib/data/tasks";
+import { isHousekeepingTask } from "@/lib/data/housekeeping";
 
 export const metadata: Metadata = { title: "Edit task" };
 
@@ -12,6 +13,7 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
   await requireManager();
   const { id } = await params;
   const [task, options] = await Promise.all([getTaskDetail(id), listTaskOptions()]);
+  if (await isHousekeepingTask(id)) redirect(`/housekeeping/${id}`);
   if (task.status === "completed" || task.status === "cancelled") redirect(`/tasks/${id}`);
   const action = updateTaskAction.bind(null, id);
   return (

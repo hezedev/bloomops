@@ -4,11 +4,11 @@
 
 This document describes the implemented Bloom Ops technical foundation, its trust boundaries, and the decisions that keep operational records secure and auditable. It should evolve through versioned changes as later phases are approved.
 
-## Phase 1 system context
+## System context through Phase 3
 
 Bloom Ops is an internal Next.js application backed by Supabase Auth, Postgres, the Supabase Data API, and a private Supabase Storage bucket. It currently owns staff profiles, employee records, apartment records, operational tasks, task collaboration/history, and their audit records.
 
-The booking engine, public website, payments, guest self-check-in, reservations, dedicated housekeeping workflows, maintenance issues, attendance, payroll, inventory, external notifications, and reporting remain outside the system.
+The booking engine, public website, payments, guest self-check-in, reservations, maintenance issues, attendance, payroll, inventory, external notifications, and reporting remain outside the system.
 
 ## Application architecture
 
@@ -40,6 +40,12 @@ The booking engine, public website, payments, guest self-check-in, reservations,
 
 Assignment remains flexible across departments in Phase 2 so the engine can support general operations. Database triggers reject inactive employees. Later workflow phases may add department-specific eligibility without replacing the task model.
 
+### Housekeeping
+
+`housekeeping_jobs` is a one-to-one workflow extension of `tasks`, not a parallel work system. It adds apartment, cleaning type, source-template snapshot, prior apartment state, final-photo requirement, and inspection result. Assignment, due time, priority, instructions, checklist instances, comments, attachments, and activity remain task-owned.
+
+Reusable `housekeeping_checklist_templates` and ordered template items are manager-maintained standards. Creating a job copies the current items into `task_checklist_items`; later template edits cannot rewrite historical jobs. Housekeeping photos reuse the private task bucket and add optional operational context such as bathroom, damage, or final condition.
+
 ## Authentication and authorization
 
 1. Staff sign in with email and password through Supabase Auth.
@@ -51,7 +57,7 @@ Assignment remains flexible across departments in Phase 2 so the engine can supp
 
 The UI adapts to roles, but hiding controls is never treated as authorization.
 
-## Role capabilities through Phase 2
+## Role capabilities through Phase 3
 
 | Capability | Owner/Admin | Manager | Housekeeping | Maintenance |
 | --- | --- | --- | --- | --- |
@@ -66,6 +72,9 @@ The UI adapts to roles, but hiding controls is never treated as authorization.
 | View tasks | All | All | Assigned only | Assigned only |
 | Start/reopen/submit assigned tasks | Yes | Yes | Yes | Yes |
 | Update checklist/add comments/images | All permitted tasks | All permitted tasks | Assigned only | Assigned only |
+| Create/assign/inspect housekeeping jobs | Yes | Yes | No | No |
+| Execute assigned housekeeping workflow | Yes | Yes | Yes | No |
+| Maintain housekeeping templates | Yes | Yes | No | No |
 
 ## Data flow and business logic
 
@@ -105,7 +114,7 @@ Task images use the non-public `task-attachments` bucket. Object names begin wit
 - User invitation and role administration have no application UI; they use trusted Supabase administration plus database updates.
 - The global audit log has no interface; task-specific activity is visible on task details.
 - Browser acceptance is automated with Playwright against local Supabase, including multi-role authorization abuse checks and 1440px/390px responsive coverage.
-- Phase 3 and later navigation is a transparent placeholder and contains no simulated workflow.
+- Maintenance and Phase 5+ navigation remain transparent placeholders and contain no simulated workflow.
 
 ## Architecture decisions
 

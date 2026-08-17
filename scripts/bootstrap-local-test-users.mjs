@@ -15,6 +15,82 @@ export const LOCAL_TEST_USERS = [
   { email: "inactive@bloom-ops.local", firstName: "Ina", lastName: "Inactive", role: "housekeeping", active: false },
 ];
 
+const HOUSEKEEPING_SCENARIOS = [
+  { taskId: "60000000-0000-4000-8000-000000000001", jobId: "61000000-0000-4000-8000-000000000001", apartmentId: "10000000-0000-4000-8000-000000000001", type: "checkout", templateId: "30000000-0000-4000-8000-000000000001", templateName: "Checkout turnover", status: "completed", apartmentStatus: "ready", assigned: true },
+  { taskId: "60000000-0000-4000-8000-000000000002", jobId: "61000000-0000-4000-8000-000000000002", apartmentId: "10000000-0000-4000-8000-000000000002", type: "routine", templateId: "30000000-0000-4000-8000-000000000002", templateName: "Routine refresh", status: "in_progress", apartmentStatus: "cleaning", assigned: true },
+  { taskId: "60000000-0000-4000-8000-000000000003", jobId: "61000000-0000-4000-8000-000000000003", apartmentId: "10000000-0000-4000-8000-000000000003", type: "checkout", templateId: "30000000-0000-4000-8000-000000000001", templateName: "Checkout turnover", status: "todo", apartmentStatus: "cleaning_required", assigned: false },
+  { taskId: "60000000-0000-4000-8000-000000000004", jobId: "61000000-0000-4000-8000-000000000004", apartmentId: "10000000-0000-4000-8000-000000000006", type: "deep", templateId: "30000000-0000-4000-8000-000000000003", templateName: "Deep clean", status: "review", apartmentStatus: "inspection", assigned: true },
+  { taskId: "60000000-0000-4000-8000-000000000005", jobId: "61000000-0000-4000-8000-000000000005", apartmentId: "10000000-0000-4000-8000-000000000007", type: "checkout", templateId: "30000000-0000-4000-8000-000000000001", templateName: "Checkout turnover", status: "rejected", apartmentStatus: "cleaning_required", assigned: true },
+];
+
+async function bootstrapHousekeepingScenarios(admin, managerId, cleanerId) {
+  for (const [scenarioIndex, scenario] of HOUSEKEEPING_SCENARIOS.entries()) {
+    const { data: existing, error: existingError } = await admin.from("tasks").select("id").eq("id", scenario.taskId).maybeSingle();
+    if (existingError) throw existingError;
+    if (existing) continue;
+
+    const { error: taskError } = await admin.from("tasks").insert({
+      id: scenario.taskId,
+      title: `${scenario.templateName} · demo`,
+      instructions: "Representative local housekeeping scenario.",
+      apartment_id: scenario.apartmentId,
+      task_type: "Housekeeping",
+      priority: scenario.status === "rejected" ? "high" : "normal",
+      created_by: managerId,
+      assigned_employee_id: scenario.assigned ? cleanerId : null,
+      due_at: new Date(Date.now() + (scenarioIndex + 1) * 60 * 60 * 1000).toISOString(),
+    });
+    if (taskError) throw taskError;
+
+    const { error: jobError } = await admin.from("housekeeping_jobs").insert({
+      id: scenario.jobId,
+      task_id: scenario.taskId,
+      apartment_id: scenario.apartmentId,
+      cleaning_type: scenario.type,
+      template_id: scenario.templateId,
+      template_name_snapshot: scenario.templateName,
+      previous_apartment_status: scenario.apartmentStatus === "ready" ? "vacant" : "occupied",
+      requires_final_photo: false,
+      inspected_by: scenario.status === "completed" ? managerId : null,
+      inspected_at: scenario.status === "completed" ? new Date().toISOString() : null,
+    });
+    if (jobError) throw jobError;
+
+    const { data: templateItems, error: templateError } = await admin
+      .from("housekeeping_checklist_template_items")
+      .select("description, position, is_required")
+      .eq("template_id", scenario.templateId)
+      .order("position");
+    if (templateError) throw templateError;
+    const { error: checklistError } = await admin.from("task_checklist_items").insert(
+      templateItems.map((item) => ({ ...item, task_id: scenario.taskId })),
+    );
+    if (checklistError) throw checklistError;
+
+    if (scenario.status !== "todo") {
+      let transitionError = (await admin.from("tasks").update({ status: "in_progress" }).eq("id", scenario.taskId)).error;
+      if (transitionError) throw transitionError;
+      if (["review", "rejected", "completed"].includes(scenario.status)) {
+        const completion = await admin.from("task_checklist_items").update({ is_completed: true }).eq("task_id", scenario.taskId).eq("is_required", true);
+        if (completion.error) throw completion.error;
+        transitionError = (await admin.from("tasks").update({ status: "review" }).eq("id", scenario.taskId)).error;
+        if (transitionError) throw transitionError;
+      }
+      if (scenario.status === "rejected") {
+        transitionError = (await admin.from("tasks").update({ status: "rejected" }).eq("id", scenario.taskId)).error;
+        if (transitionError) throw transitionError;
+        const comment = await admin.from("task_comments").insert({ task_id: scenario.taskId, author_user_id: managerId, body: "Re-clean the shower glass and upload updated evidence." });
+        if (comment.error) throw comment.error;
+      } else if (scenario.status === "completed") {
+        transitionError = (await admin.from("tasks").update({ status: "completed" }).eq("id", scenario.taskId)).error;
+        if (transitionError) throw transitionError;
+      }
+    }
+    const apartmentUpdate = await admin.from("apartments").update({ status: scenario.apartmentStatus }).eq("id", scenario.apartmentId);
+    if (apartmentUpdate.error) throw apartmentUpdate.error;
+  }
+}
+
 export async function bootstrapLocalTestUsers({ password = getTestPassword() } = {}) {
   const { apiUrl, serviceRoleKey } = getLocalSupabaseEnvironment();
   const admin = createClient(apiUrl, serviceRoleKey, {
@@ -27,6 +103,8 @@ export async function bootstrapLocalTestUsers({ password = getTestPassword() } =
   if (listError) throw listError;
 
   const results = [];
+  let managerId;
+  let cleanerId;
 
   for (const definition of LOCAL_TEST_USERS) {
     let user = existingData.users.find((candidate) => candidate.email === definition.email);
@@ -76,7 +154,14 @@ export async function bootstrapLocalTestUsers({ password = getTestPassword() } =
         .update({ profile_id: user.id })
         .eq("email", definition.employeeEmail);
       if (employeeError) throw employeeError;
+      if (definition.role === "housekeeping") {
+        const { data: cleaner, error: cleanerError } = await admin.from("employees").select("id").eq("email", definition.employeeEmail).single();
+        if (cleanerError) throw cleanerError;
+        cleanerId = cleaner.id;
+      }
     }
+
+    if (definition.role === "manager") managerId = user.id;
 
     results.push({
       email: definition.email,
@@ -84,6 +169,9 @@ export async function bootstrapLocalTestUsers({ password = getTestPassword() } =
       active: definition.active,
     });
   }
+
+  if (!managerId || !cleanerId) throw new Error("Local housekeeping fixtures require the manager and cleaner test identities.");
+  await bootstrapHousekeepingScenarios(admin, managerId, cleanerId);
 
   return results;
 }

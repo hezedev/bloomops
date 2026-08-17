@@ -117,7 +117,7 @@ Final clean validation passed all three migrations and seed data, local fake-use
 
 ## Phase 3 — Housekeeping
 
-**Status:** NOT STARTED
+**Status:** COMPLETE
 
 **Goal:** Coordinate apartment cleaning from checkout through inspection and readiness with clear ownership and history.
 
@@ -143,18 +143,22 @@ Final clean validation passed all three migrations and seed data, local fake-use
 
 ### Validation checklist
 
-- [ ] Test checkout, routine, and deep-cleaning paths end to end.
-- [ ] Test assignment, start/finish, photo evidence, inspection, rejection/rework, and readiness.
-- [ ] Verify apartment-specific checklists and workload calculations.
-- [ ] Verify automatic and invalid apartment/cleaning status transitions.
-- [ ] Test manager and cleaner access controls, including RLS.
-- [ ] Run lint, type checks, automated tests, production build, and migration validation.
-- [ ] Test representative mobile and desktop layouts and state feedback.
-- [ ] Run `git diff --check`.
+- [x] Test checkout, routine, and deep-cleaning paths end to end.
+- [x] Test assignment, start/finish, photo evidence, inspection, rejection/rework, and readiness.
+- [x] Verify apartment-specific checklists and workload calculations.
+- [x] Verify automatic and invalid apartment/cleaning status transitions.
+- [x] Test manager and cleaner access controls, including RLS.
+- [x] Run lint, type checks, automated tests, production build, and migration validation.
+- [x] Test representative mobile and desktop layouts and state feedback.
+- [x] Run `git diff --check`.
 
 ### Completion notes
 
-_To be completed after validation._
+Phase 3 completed locally on 2026-08-17. Added a task-linked housekeeping job extension, checkout/routine/deep/linen cleaning types, reusable manager-maintained checklist templates with immutable job snapshots, categorized private photo evidence, active-job conflict protection, Housekeeping-only assignment, and atomic apartment synchronization across cleaning, inspection, rejection/rework, approval, and cancellation.
+
+The responsive application now provides a dedicated manager queue, filters, cleaner workload, job creation/reassignment, checklist-template management, inspection controls, a focused cleaner mobile queue/detail flow, apartment notes and housekeeping history, final-condition evidence gating, and explicit actionable rework. Generic task transitions and direct task/apartment/job/inspection writes cannot bypass the workflow; Maintenance remains isolated and later-phase scope remains untouched.
+
+Final clean validation passed all four migrations and seed data, two consecutive idempotent local bootstrap runs, Supabase schema lint, 92 pgTAP checks (13 Phase 1 + 42 Phase 2 + 37 Phase 3), 19 domain tests, ESLint, TypeScript, the Webpack production build, and 19 Playwright Chromium scenarios (9 Phase 1 + 5 Phase 2 + 5 Phase 3). Phase 3 screenshots at 1440px and 390px were visually inspected, secret and later-phase boundary scans were clean, and `git diff --check` passed. The standard Turbopack build remains blocked only by this execution environment prohibiting its internal CSS helper from binding a local port; the documented Webpack production build reports no application defect.
 
 **Commit SHA:** `TBD`
 

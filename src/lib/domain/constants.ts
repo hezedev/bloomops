@@ -5,6 +5,8 @@ import type {
   TaskActivityType,
   TaskPriority,
   TaskStatus,
+  CleaningType,
+  HousekeepingPhotoContext,
 } from "@/types/database";
 
 export const APP_ROLES: readonly AppRole[] = [
@@ -19,6 +21,26 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   manager: "Manager",
   housekeeping: "Housekeeping",
   maintenance: "Maintenance",
+};
+
+export const CLEANING_TYPES: readonly CleaningType[] = ["checkout", "routine", "deep", "linen_service"];
+export const CLEANING_TYPE_LABELS: Record<CleaningType, string> = {
+  checkout: "Checkout",
+  routine: "Routine",
+  deep: "Deep clean",
+  linen_service: "Linen service",
+};
+
+export const HOUSEKEEPING_PHOTO_CONTEXTS: readonly HousekeepingPhotoContext[] = [
+  "general", "bedroom", "bathroom", "kitchen", "damage", "final_condition",
+];
+export const HOUSEKEEPING_PHOTO_CONTEXT_LABELS: Record<HousekeepingPhotoContext, string> = {
+  general: "General progress",
+  bedroom: "Bedroom",
+  bathroom: "Bathroom",
+  kitchen: "Kitchen",
+  damage: "Damage / issue",
+  final_condition: "Final condition",
 };
 
 export const APARTMENT_STATUSES: readonly ApartmentStatus[] = [
