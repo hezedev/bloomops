@@ -1,0 +1,270 @@
+# Bloom Ops — Master Project Plan
+
+This is the canonical roadmap for Bloom Ops. It defines scope, delivery order, acceptance criteria, and validation records for the first six phases. Update it as work progresses; mark a phase `COMPLETE` only after satisfying its acceptance criteria and validation checklist.
+
+Allowed statuses: `NOT STARTED`, `IN PROGRESS`, `BLOCKED`, and `COMPLETE`.
+
+## Project principles
+
+1. Do not initially replace Bloom's booking engine, website, payments, or guest self-check-in.
+2. Build operations functionality first.
+3. Enforce security and tenant/user authorization server-side and database-side, not only in the UI.
+4. Make all database changes through migrations.
+5. Avoid destructive schema changes without explicit justification.
+6. Build responsive interfaces.
+7. Give employees simpler, mobile-first workflows than managers.
+8. Keep business logic separated from presentation code.
+9. Avoid premature integrations.
+10. Validate every phase before marking it complete.
+
+## Phase 1 — Foundation
+
+**Status:** NOT STARTED
+
+**Goal:** Establish the secure technical and organizational foundation for all operational workflows.
+
+### Scope
+
+- Establish the Next.js application foundation with strict TypeScript conventions.
+- Integrate Supabase for persistent data and authentication.
+- Implement server-side/database-side role-based access for Owner/Admin, Manager, Housekeeping, and Maintenance.
+- Create employee profiles with role and active/inactive information appropriate to operations.
+- Create apartment records with ID, apartment number/name, apartment type, floor, operational status, notes, and an active/inactive flag.
+- Support the initial apartment statuses: Vacant, Occupied, Cleaning Required, Cleaning, Inspection, Ready, and Maintenance.
+- Provide a responsive application shell for information-dense manager screens and simple mobile employee workflows.
+- Establish versioned database migrations, appropriate Row Level Security (RLS), and an audit-friendly architecture.
+- Supply safe development/demo data clearly separated from production data.
+- Define consistent loading, empty, success, and error states.
+
+### Acceptance criteria
+
+- Authenticated users can access only pages and records permitted by their role.
+- Owner/Admin and Manager permissions are distinct from Housekeeping and Maintenance permissions and enforced beyond the UI.
+- Employee and apartment records support all required initial fields and statuses.
+- Database state can be reproduced from committed migrations and optional development seed data.
+- RLS policies cover every exposed operational table and pass allowed and denied access tests.
+- The application shell works at representative mobile and desktop widths with accessible navigation and state feedback.
+- Sensitive changes retain enough actor, timestamp, and before/after context for audit requirements.
+- Lint, type checks, relevant tests, production build, migration validation, and security checks pass.
+
+### Validation checklist
+
+- [ ] Review installed Next.js documentation for all conventions used.
+- [ ] Run ESLint and TypeScript checks.
+- [ ] Run automated tests and a production build.
+- [ ] Apply migrations to a clean local database.
+- [ ] Verify RLS with allowed and denied role scenarios.
+- [ ] Confirm no service-role credentials or other secrets reach the browser or repository.
+- [ ] Test authentication, authorization, apartment, and employee flows on mobile and desktop.
+- [ ] Confirm loading, empty, success, and error states.
+- [ ] Run `git diff --check`.
+
+### Completion notes
+
+_To be completed after validation._
+
+**Commit SHA:** `TBD`
+
+## Phase 2 — Task Management
+
+**Status:** NOT STARTED
+
+**Goal:** Deliver an auditable task system through which managers direct work and employees execute it clearly.
+
+### Scope
+
+- Let managers create tasks and assign or reassign employees.
+- Associate tasks with an apartment or another operational location.
+- Record task type, priority, due date/time, instructions, checklists, attachments/photos, and comments.
+- Support task states: To Do, In Progress, Review, Completed, Rejected/Reopened, and Cancelled.
+- Require manager approval where appropriate and retain task history across assignment, status, checklist, comment, and approval changes.
+- Provide role-appropriate employee task views plus manager filtering and searching.
+- Preserve an audit trail for sensitive task actions.
+
+### Acceptance criteria
+
+- Authorized managers can create, assign, reassign, approve, reject/reopen, and cancel tasks.
+- Employees can see permitted tasks, follow instructions/checklists, add permitted evidence or comments, and submit work for review.
+- Apartment/location, type, priority, and due date/time are stored and filterable/searchable.
+- Invalid state transitions and unauthorized task actions are rejected server-side/database-side.
+- Attachments and photos have access controls consistent with their tasks.
+- Every material change appears in task history with actor and timestamp.
+- Responsive views expose clear loading, empty, success, and error states.
+
+### Validation checklist
+
+- [ ] Test every valid task transition and representative invalid transitions.
+- [ ] Test manager, assigned employee, unassigned employee, and cross-role permissions.
+- [ ] Verify assignment/reassignment, review, rejection/reopening, cancellation, and audit history.
+- [ ] Verify checklist, comment, attachment, photo, filter, and search behavior.
+- [ ] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
+- [ ] Test representative mobile employee and desktop manager workflows.
+- [ ] Run `git diff --check`.
+
+### Completion notes
+
+_To be completed after validation._
+
+**Commit SHA:** `TBD`
+
+## Phase 3 — Housekeeping
+
+**Status:** NOT STARTED
+
+**Goal:** Coordinate apartment cleaning from checkout through inspection and readiness with clear ownership and history.
+
+### Scope
+
+- Provide a cleaning queue for checkout cleaning, routine cleaning, and deep cleaning.
+- Support apartment-specific cleaning checklists.
+- Let cleaners start and finish cleaning, submit photo evidence, and send work to inspection.
+- Provide an inspection workflow with manager rejection and rework.
+- Track apartment readiness, cleaning history, and cleaner workload visibility.
+- Apply automatic apartment status transitions where operationally safe and appropriate.
+- Implement: Checkout → Cleaning Required → Assigned → Cleaning → Review/Inspection → Ready.
+
+### Acceptance criteria
+
+- Eligible apartments enter the cleaning queue with the correct cleaning type and status.
+- Managers can assign work and see cleaner workload; cleaners see a focused mobile queue.
+- Required checklist items and photo evidence are enforced before inspection submission when configured.
+- Inspection can approve readiness or reject work with actionable rework details.
+- Apartment and cleaning states stay consistent through the full workflow and rejection/rework paths.
+- Cleaning history identifies actors, timestamps, evidence, inspection outcomes, and status changes.
+- Automatic transitions are documented, deterministic, and guarded against invalid or stale updates.
+
+### Validation checklist
+
+- [ ] Test checkout, routine, and deep-cleaning paths end to end.
+- [ ] Test assignment, start/finish, photo evidence, inspection, rejection/rework, and readiness.
+- [ ] Verify apartment-specific checklists and workload calculations.
+- [ ] Verify automatic and invalid apartment/cleaning status transitions.
+- [ ] Test manager and cleaner access controls, including RLS.
+- [ ] Run lint, type checks, automated tests, production build, and migration validation.
+- [ ] Test representative mobile and desktop layouts and state feedback.
+- [ ] Run `git diff --check`.
+
+### Completion notes
+
+_To be completed after validation._
+
+**Commit SHA:** `TBD`
+
+## Phase 4 — Maintenance
+
+**Status:** NOT STARTED
+
+**Goal:** Manage maintenance issues from reporting through verified resolution while protecting apartment availability and repair history.
+
+### Scope
+
+- Report maintenance issues with apartment association, description, photos, and severity/priority.
+- Support assignment, in-progress state, repair notes, completion, verification, reopening, and maintenance history.
+- Set an apartment to Maintenance/out-of-service when issue severity or operational rules require it.
+- Implement: Reported → Assigned → In Progress → Completed → Verified → Closed.
+
+### Acceptance criteria
+
+- Authorized users can report an issue with required context and evidence.
+- Managers can prioritize and assign issues; maintenance employees can update permitted work details and status.
+- Completion requires adequate repair notes and can be verified or reopened by an authorized role.
+- State transitions are enforced server-side/database-side and recorded with actor and timestamp.
+- Apartment status updates consistently for qualifying issues and is restored only through an authorized verified path.
+- Permitted users can review complete issue and apartment maintenance histories.
+
+### Validation checklist
+
+- [ ] Test the standard lifecycle plus reopening and invalid paths.
+- [ ] Verify reporting, photos, priority, assignment, notes, completion, verification, and history.
+- [ ] Verify Maintenance/out-of-service apartment behavior and restoration safeguards.
+- [ ] Test reporter, manager, maintenance employee, and unauthorized-user access scenarios.
+- [ ] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
+- [ ] Test representative mobile and desktop layouts and state feedback.
+- [ ] Run `git diff --check`.
+
+### Completion notes
+
+_To be completed after validation._
+
+**Commit SHA:** `TBD`
+
+## Phase 5 — Time & Attendance
+
+**Status:** NOT STARTED
+
+**Goal:** Record and approve trustworthy employee attendance while making exceptions and corrections explicit and auditable.
+
+### Scope
+
+- Support clock in, clock out, break start, and break end.
+- Record scheduled and actual working hours.
+- Identify late arrival, early departure, overtime, and missing clock events.
+- Provide employee timesheets and weekly/monthly summaries.
+- Let authorized managers make corrections and complete an approval workflow.
+- Preserve audit history and enforce role/permission boundaries.
+- Implement: Clock In → Work → Break → Resume → Clock Out → Timesheet → Manager Approval.
+
+### Acceptance criteria
+
+- Employees can record valid clock and break events through a simple mobile workflow.
+- Duplicate, out-of-order, and unauthorized events are rejected or use an explicit exception flow.
+- Scheduled versus actual hours and defined exception indicators are calculated consistently.
+- Employees can review their own timesheets; only authorized managers can correct or approve them.
+- Corrections preserve original value, new value, actor, timestamp, and reason.
+- Weekly and monthly summaries agree with underlying events and approved corrections.
+- Attendance data and approval actions are protected server-side/database-side.
+
+### Validation checklist
+
+- [ ] Test standard shifts, breaks, overnight/boundary cases, and missing or invalid events.
+- [ ] Verify late, early, overtime, scheduled-hours, and actual-hours calculations against agreed examples.
+- [ ] Test correction and approval permissions and immutable audit history.
+- [ ] Verify weekly/monthly summaries against source events.
+- [ ] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
+- [ ] Test representative mobile employee and desktop manager workflows.
+- [ ] Run `git diff --check`.
+
+### Completion notes
+
+_To be completed after validation._
+
+**Commit SHA:** `TBD`
+
+## Phase 6 — Management Dashboard & Reporting
+
+**Status:** NOT STARTED
+
+**Goal:** Give management a responsive, trustworthy view of current operations and performance.
+
+### Scope
+
+- Show apartments occupied, vacant, cleaning required, cleaning in progress, ready, and in maintenance, plus maintenance issues.
+- Add arrivals/departures when reservation integration exists.
+- Show staff currently working, tasks due, overdue tasks, tasks in progress, and operational alerts.
+- Report housekeeping performance, maintenance performance, staff hours, overtime, and apartment readiness metrics.
+- Provide reporting filters and responsive desktop/mobile dashboard layouts.
+
+### Acceptance criteria
+
+- Dashboard values reconcile with source records for agreed test fixtures.
+- Users can distinguish current status, exceptions, and trends without seeing records beyond their permissions.
+- Filters consistently affect relevant metrics and show active scope and time range.
+- Operational alerts have documented conditions and link to relevant permitted records.
+- Arrivals/departures remain absent or explicitly unavailable until a supported reservation integration exists.
+- The dashboard works at representative desktop and mobile widths with accessible state feedback.
+
+### Validation checklist
+
+- [ ] Reconcile every metric with known source-data fixtures and boundary cases.
+- [ ] Test filters, time zones/date boundaries, empty data, and partial-data/error behavior.
+- [ ] Test dashboard and report permissions for every role.
+- [ ] Verify alerts, drill-down links, and data freshness behavior.
+- [ ] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
+- [ ] Test representative mobile and desktop layouts and accessibility.
+- [ ] Run `git diff --check`.
+
+### Completion notes
+
+_To be completed after validation._
+
+**Commit SHA:** `TBD`
