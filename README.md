@@ -4,7 +4,7 @@ Bloom Ops is an internal operations platform for Bloom Living's serviced apartme
 
 ## Current status
 
-Phase 1 — Foundation, Phase 2 — Task Management, Phase 3 — Housekeeping, Phase 4 — Maintenance, and Phase 5 — Time & Attendance are implemented. The repository contains the secure Supabase/Next.js foundation, auditable operational tasks, controlled apartment-cleaning, maintenance reporting through verified resolution, and trustworthy attendance with reasoned corrections and weekly approval. Phase 6 remains an honest placeholder.
+All six roadmap phases are implemented: Foundation, Task Management, Housekeeping, Maintenance, Time & Attendance, and the Management Dashboard & Reporting layer. The repository contains the secure Supabase/Next.js foundation, auditable operational tasks, controlled apartment-cleaning, maintenance reporting through verified resolution, trustworthy attendance with reasoned corrections and weekly approval, and a management dashboard that aggregates all of it without redefining any of it.
 
 The canonical six-phase roadmap, acceptance criteria, and validation record live in [`PROJECT_PLAN.md`](PROJECT_PLAN.md).
 
@@ -66,6 +66,20 @@ The canonical six-phase roadmap, acceptance criteria, and validation record live
 - Weekly and monthly summaries derived from the underlying sessions rather than stored totals
 
 Phase 5 records operational time only. It performs no payroll, wage, statutory overtime, holiday-pay, or legal-compliance calculation. "Overtime" means time worked beyond the schedule recorded in Bloom Ops.
+
+## Phase 6 capabilities
+
+- Role-split `/overview`: a management dashboard for Owner/Admin and Manager, a concise personal summary for Housekeeping and Maintenance
+- Apartment, task, housekeeping, maintenance, and attendance summaries derived from the owning phase rather than redefined
+- Deterministic "Needs attention" list with documented rules, one alert per underlying record, and stable ordering
+- "Today" strip and a "Working now" table showing who is actually on shift, with clock-in, worked, and break duration
+- Role-aware quick actions that link into existing Phase 1-5 workflows instead of duplicating their forms
+- `/reports` for management only, covering apartment state, tasks, housekeeping, maintenance, and attendance
+- Today / this week / this month / validated custom periods using Europe/Vienna business dates
+- CSV export of each report, honouring the selected period and the same management authorization
+- Distribution bars that always carry their own numeric and percentage labels
+
+Phase 6 aggregates existing operational truth. It has no reservation source, so guest arrivals, departures, occupancy, and revenue are deliberately absent rather than estimated, and it performs no payroll, wage, or statutory labour calculation.
 
 ## Requirements
 
@@ -155,7 +169,7 @@ npm run build -- --webpack
 3. Housekeeping — complete
 4. Maintenance — complete
 5. Time & Attendance — complete
-6. Management Dashboard & Reporting — not started
+6. Management Dashboard & Reporting — complete
 
 ## Repository guidance
 

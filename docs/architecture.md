@@ -4,11 +4,11 @@
 
 This document describes the implemented Bloom Ops technical foundation, its trust boundaries, and the decisions that keep operational records secure and auditable. It should evolve through versioned changes as later phases are approved.
 
-## System context through Phase 5
+## System context through Phase 6
 
 Bloom Ops is an internal Next.js application backed by Supabase Auth, Postgres, the Supabase Data API, and a private Supabase Storage bucket. It currently owns staff profiles, employee records, apartment records, operational tasks, task collaboration/history, and their audit records.
 
-The booking engine, public website, payments, guest self-check-in, reservations, payroll, inventory, external notifications, and management reporting remain outside the system.
+The booking engine, public website, payments, guest self-check-in, reservations, payroll, inventory, and external notifications remain outside the system.
 
 ## Application architecture
 
@@ -64,6 +64,30 @@ Severity expresses fault seriousness separately from task priority; critical iss
 
 Every Phase 5 write goes through a `SECURITY DEFINER` workflow function. Application roles hold only `SELECT` on the attendance tables, so the trust boundary for attendance is the database function, not the client.
 
+### Management dashboard and reporting
+
+Phase 6 adds no tables, no enums, and no database functions. It is an aggregation and
+presentation layer over Phases 1-5, so there is exactly one definition of every
+operational concept:
+
+- Task lifecycle, overdue, and due-today come from `src/lib/domain/task-lifecycle.ts`.
+- Housekeeping and maintenance semantics come from their Phase 3 and Phase 4 domain modules.
+- Worked, break, scheduled, overtime, and exception semantics come from `src/lib/domain/attendance.ts`.
+- Apartment status remains the Phase 1/3/4 apartment record.
+
+`src/lib/domain/dashboard.ts` holds the only genuinely new logic: the attention rules,
+report-period resolution, business-day boundary maths, and CSV encoding. It is pure and
+unit tested. `src/lib/data/dashboard.ts` performs the server-side aggregation.
+
+The dashboard reads the operational tables in one pass with narrow column projections
+and never fetches per-record detail; task children such as checklists, comments,
+attachments, and activity belong to detail screens. Because reads go through the same
+RLS-scoped client as every other screen, a restricted role's aggregate is naturally
+scoped to what that role may see — the dashboard cannot become a privilege escalation.
+
+Each task is classified exactly once as housekeeping, maintenance, or generic, which is
+what keeps a single record from producing two alerts or being counted in two summaries.
+
 ## Authentication and authorization
 
 1. Staff sign in with email and password through Supabase Auth.
@@ -75,7 +99,7 @@ Every Phase 5 write goes through a `SECURITY DEFINER` workflow function. Applica
 
 The UI adapts to roles, but hiding controls is never treated as authorization.
 
-## Role capabilities through Phase 5
+## Role capabilities through Phase 6
 
 | Capability | Owner/Admin | Manager | Housekeeping | Maintenance |
 | --- | --- | --- | --- | --- |
@@ -105,6 +129,9 @@ The UI adapts to roles, but hiding controls is never treated as authorization.
 | Submit own timesheet | Yes | Yes | Yes | Yes |
 | Approve/return/reopen timesheets | Yes, except own | Yes, except own | No | No |
 | Change attendance grace policy | Yes | Yes | No | No |
+| See the management dashboard | Yes | Yes | No | No |
+| See a personal operational overview | Yes | Yes | Yes | Yes |
+| Open management reports and CSV export | Yes | Yes | No | No |
 
 ## Data flow and business logic
 
@@ -144,7 +171,10 @@ Task images use the non-public `task-attachments` bucket. Object names begin wit
 - User invitation and role administration have no application UI; they use trusted Supabase administration plus database updates.
 - The global audit log has no interface; task-specific activity is visible on task details.
 - Browser acceptance is automated with Playwright against local Supabase, including multi-role authorization abuse checks and 1440px/390px responsive coverage.
-- Phase 6 navigation remains a transparent placeholder and contains no simulated workflow.
+- Reporting derives from current records and immutable lifecycle timestamps. Bloom Ops keeps no apartment-status history, so apartment distribution is a current snapshot rather than a period measure, and the interface says so.
+- There is no reservation source, so guest arrivals, departures, occupancy forecasting, and revenue reporting are deliberately absent rather than estimated.
+- Reporting performs no payroll, wage, statutory-overtime, or labour-compliance calculation.
+- Aggregation is computed per request against the live tables. There are no materialised views or stored summary rows, so a report can never drift from its source; the trade-off is that very large estates would eventually need database-side rollups.
 - Attendance records operational time only. It performs no payroll, wage, statutory overtime, holiday-pay, or legal-compliance calculation, and has no external payroll export.
 - "Overtime" in Phase 5 means time worked beyond the scheduled duration recorded in Bloom Ops. It is an operational variance, not a legal or payroll determination.
 - Clocking is browser-based. There is no geofencing, GPS, biometric, kiosk, QR, or NFC capture, and no offline queueing.

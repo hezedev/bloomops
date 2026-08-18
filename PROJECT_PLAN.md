@@ -283,7 +283,7 @@ Layout review at 1440px (attendance board and schedules), 1440px (correction scr
 
 ## Phase 6 — Management Dashboard & Reporting
 
-**Status:** NOT STARTED
+**Status:** COMPLETE
 
 **Goal:** Give management a responsive, trustworthy view of current operations and performance.
 
@@ -306,16 +306,38 @@ Layout review at 1440px (attendance board and schedules), 1440px (correction scr
 
 ### Validation checklist
 
-- [ ] Reconcile every metric with known source-data fixtures and boundary cases.
-- [ ] Test filters, time zones/date boundaries, empty data, and partial-data/error behavior.
-- [ ] Test dashboard and report permissions for every role.
-- [ ] Verify alerts, drill-down links, and data freshness behavior.
-- [ ] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
-- [ ] Test representative mobile and desktop layouts and accessibility.
-- [ ] Run `git diff --check`.
+- [x] Reconcile every metric with known source-data fixtures and boundary cases.
+- [x] Test filters, time zones/date boundaries, empty data, and partial-data/error behavior.
+- [x] Test dashboard and report permissions for every role.
+- [x] Verify alerts, drill-down links, and data freshness behavior.
+- [x] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
+- [x] Test representative mobile and desktop layouts and accessibility.
+- [x] Run `git diff --check`.
 
 ### Completion notes
 
-_To be completed after validation._
+**Delivered model.** Phase 6 adds **no migration**: no tables, enums, functions, or policies. It is an aggregation and presentation layer, so every operational concept keeps exactly one definition in the phase that owns it. Task lifecycle, overdue, and due-today come from `task-lifecycle.ts`; housekeeping and maintenance semantics from their Phase 3 and Phase 4 modules; worked, break, scheduled, overtime, and exception semantics from `attendance.ts`; apartment status from the apartment record. The only new logic lives in `src/lib/domain/dashboard.ts` — attention rules, report-period resolution, Vienna business-day boundaries, and CSV encoding — all pure and unit tested.
+
+**Dashboard.** `/overview` splits by role: Owner/Admin and Manager get the management dashboard; Housekeeping and Maintenance get a personal summary of their own attendance, schedule, and assigned work, with `Reports` filtered out of their navigation entirely rather than merely hidden. The dashboard covers apartments by status, tasks, housekeeping, maintenance, attendance, a Today strip, a Working-now table, and role-aware quick actions that link into existing Phase 1-5 workflows.
+
+**Attention rules.** Fifteen documented rules across four domains. Each underlying record yields **at most one** alert — the most important matching rule — so a critical out-of-service issue is never also listed as unassigned, and each task is classified once as housekeeping, maintenance, or generic so a workflow task never also raises a generic alert. Ordering is deterministic: severity, then rule order, then title, then record id. No scoring model, no heuristics, no AI.
+
+**Reports.** `/reports` is management-only, enforced server-side. It covers apartment state, task operations, housekeeping, maintenance, and attendance across Today / This week / This month / a validated custom range of at most 366 days, all on Europe/Vienna business dates. CSV export repeats authorization in the route handler, respects the selected period, escapes separators and quotes, and neutralises spreadsheet formula prefixes.
+
+**Current state versus history.** Counts of work created, completed, reported, and closed derive from immutable lifecycle timestamps and are true period measures. Apartment distribution, "blocking now", "awaiting inspection now", and "overdue open now" are current state, because Bloom Ops stores no apartment-status history; the interface labels the distinction rather than implying historical occupancy.
+
+**Performance.** Aggregation is server-side with narrow column projections in a single pass; no per-record detail fetches and no client-side aggregation of full history. Reads use the same RLS-scoped client as every other screen, so a restricted role's aggregate is inherently limited to what that role may see and reporting cannot become a privilege escalation. No materialised views or stored summaries exist, so a report can never drift from its source.
+
+**Validation.** Clean `supabase db reset` applied all six migrations plus seed data. Supabase schema lint reported **no schema errors (0 warnings)**. Two consecutive `bootstrap:test-users` runs produced identical output and stable fixtures. pgTAP/RLS: **229/229 passed** across 6 files (13 Phase 1 + 42 Phase 2 + 37 Phase 3 + 35 Phase 4 + 63 Phase 5 + 39 Phase 6), on a freshly reset database. Domain unit tests: **84/84 passed** across 7 files (53 existing + 31 Phase 6). Playwright Chromium regression: **36/36 passed** (9 + 5 + 5 + 5 + 6 + 6). ESLint, TypeScript, the Webpack production build, and `git diff --check` all passed. The secret scan over 139 files found no key material and no tracked `.env.local`; the boundary scan found no reservation, booking, revenue, occupancy-forecast, payroll, geofencing, biometric, predictive, or AI code — the only matches are Phase 5 attendance grace terms and explicit disclaimers.
+
+Layout review at 1440px (dashboard and reports) and 390px (employee overview) found no horizontal overflow, no clipped controls, and readable attention items. Distribution bars always carry their own numeric and percentage labels, so no figure depends on reading a bar.
+
+**Defects found and fixed during the phase.**
+
+1. The navigation's `managerOnly` flag *substitutes* an item with the personal profile link. Marking Reports that way would have produced two `/my-profile` entries and a duplicate React key, so a separate `managementOnly` flag was added that filters the item out instead.
+2. The Phase 5 pgTAP schedule fixture used a fixed 08:00-16:00 window, which falls outside the RPC's ±6 hour matching window when the suite runs after 22:00 Vienna. It became an hour-independent full-day fixture; this was a latent flake in previously delivered work, surfaced by running the suite late in the evening.
+3. Three attention pills reused the Phase 4 `severity-*` classes, whose scale is minor..critical rather than critical/high/normal. They now use a distinct `attention-pill-*` scale.
+
+**Known limitations.** The standard Turbopack build remains blocked only by this execution environment prohibiting its internal CSS helper from binding a local port; the documented Webpack production build reports no application defect. Running `npm run build` immediately before the Playwright suite leaves a production `.next/` that slows `next dev` enough to cause timeouts — run the browser suite before the production build, or clear `.next` between them. Under heavy machine load the browser suite also times out; a settled machine produced 36/36. Bloom Ops has no reservation source, so arrivals, departures, occupancy, and revenue are absent by design. Reporting makes no payroll, wage, statutory-overtime, or labour-compliance determination — "overtime" means time worked beyond the schedule recorded in Bloom Ops. Aggregation is computed per request; a substantially larger estate would eventually justify database-side rollups. Browser coverage is Chromium only.
 
 **Commit SHA:** `TBD`

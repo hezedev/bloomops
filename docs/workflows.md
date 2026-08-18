@@ -4,7 +4,7 @@
 
 This document records canonical operational workflows, their actors, states, transitions, exceptions, and audit requirements. Exact permissions and automation rules will be refined during implementation and validated before a phase is complete.
 
-The Phase 1 foundation, Phase 2 task lifecycle, Phase 3 apartment turnover, Phase 4 maintenance workflow, and Phase 5 attendance lifecycle below are implemented. Management dashboards and reporting remain a roadmap definition and must not be inferred from task categories, apartment statuses, or navigation placeholders.
+The Phase 1 foundation, Phase 2 task lifecycle, Phase 3 apartment turnover, Phase 4 maintenance workflow, Phase 5 attendance lifecycle, and Phase 6 management dashboard and reporting below are implemented. Reservation, revenue, and payroll workflows are not part of Bloom Ops and must not be inferred from apartment statuses or reporting screens.
 
 ## Phase 1 access lifecycle
 
@@ -161,3 +161,61 @@ Rounding policy, correction windows, offline capture, recurring rota templates, 
 ### Audit requirements
 
 Clock-in, break start, break end, clock-out, corrections, missing-punch resolution, timesheet submission, approval, return, reopen, schedule creation and cancellation, and policy changes are recorded in the append-only attendance history with actor, timestamp, reason where applicable, and before/after values. Row-level snapshots are additionally retained in the database audit log. No application or trusted role can rewrite or delete attendance history.
+
+## Management dashboard and reporting
+
+**Primary actors:** Owner/Admin and Manager, with a separate personal view for every other role.
+
+**Core flow:** Observe current operations → act on the highest-priority exception → review a period report
+
+### Implemented Phase 6 behavior
+
+1. `/overview` splits by role. Owner/Admin and Manager receive the management dashboard; Housekeeping and Maintenance receive a concise personal summary of their own attendance state, today's schedule, and assigned work. Employees never see management-wide analytics, and `Reports` is absent from their navigation.
+2. The dashboard summarises apartments by operational status, generic tasks, housekeeping jobs, maintenance issues, and attendance, and lists who is working now with clock-in, worked, and break duration.
+3. Every figure is derived from the phase that owns it. Phase 6 defines no second meaning for apartment status, task status, housekeeping progress, maintenance severity or impact, attendance state, worked hours, overtime, or timesheet status.
+4. A "Today" strip shows staff working now, staff scheduled today, work due today, work completed today, and attendance exceptions. Guest arrivals, departures, and occupancy forecasts are deliberately absent because Bloom Ops has no reservation source.
+5. Quick actions link into the existing Phase 1-5 creation workflows rather than duplicating their forms, and only actions permitted for the signed-in role are offered.
+
+### Attention rules
+
+Each underlying record produces **at most one** alert, chosen as the most important matching rule, so a critical out-of-service issue is never also listed as merely unassigned. A task is classified once as housekeeping, maintenance, or generic, so a workflow task never also raises a generic task alert.
+
+| Rule | Severity | Condition |
+| --- | --- | --- |
+| Apartment out of service | Critical | Open maintenance issue with out-of-service impact |
+| Critical maintenance issue | Critical | Open maintenance issue with critical severity |
+| Missing clock event | High | Attendance session past the open threshold, or an unfinished break |
+| Maintenance overdue | High | Open maintenance issue past its due time |
+| Maintenance unassigned | High | Open maintenance issue with no assignee |
+| Cleaning overdue | High | Open housekeeping job past its due time |
+| Task overdue | High | Open generic task past its due time |
+| Urgent task unassigned | High | Open urgent generic task with no assignee |
+| Cleaning returned for rework | High | Housekeeping job in the rejected state |
+| Cleaning unassigned | High | Open housekeeping job with no assignee |
+| Repair awaiting verification | Normal | Maintenance issue submitted for verification |
+| Cleaning awaiting inspection | Normal | Housekeeping job submitted for inspection |
+| Task awaiting review | Normal | Generic task submitted for review |
+| Attendance exception | Normal | Any other Phase 5 exception, such as late arrival or unscheduled work |
+| Timesheet awaiting approval | Normal | Submitted weekly timesheet |
+
+Ordering is deterministic: severity, then the rule order above, then title, then record identifier. There is no scoring model, no prioritisation heuristic, and no AI.
+
+### Reports
+
+`/reports` is Owner/Admin and Manager only, enforced server-side; direct navigation by any other role is denied rather than hidden. It covers apartment state, task operations, housekeeping, maintenance, and attendance for a chosen period, with CSV export of each report honouring the same period and the same authorization.
+
+### Period and timezone semantics
+
+Periods are Today, This week (Monday to Sunday), This month, or a validated custom range of at most 366 days. All boundaries use Europe/Vienna business dates converted to absolute instants, so a record created at 23:30 Vienna belongs to that Vienna day rather than the UTC day. An invalid custom range is reported and falls back to today rather than being silently corrected.
+
+### Current state versus history
+
+Counts of work created, completed, reported, and closed come from immutable lifecycle timestamps and are true period measures. Apartment distribution, "blocking now", "awaiting inspection now", and "overdue open now" are **current state**, because Bloom Ops stores no apartment-status history. The interface labels this distinction rather than implying historical occupancy.
+
+### Future decisions and exceptions
+
+Reservation-derived arrivals and departures, occupancy and revenue analytics, payroll and statutory labour reporting, forecasting, and predictive analytics remain out of scope and are not approximated.
+
+### Audit requirements
+
+Phase 6 is read-only. It creates no summary records, rewrites no history, and derives every figure from the auditable records already produced by Phases 1-5.

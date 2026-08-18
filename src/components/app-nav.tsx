@@ -8,7 +8,10 @@ type NavItem = {
   href: string;
   mark: string;
   future?: boolean;
+  /** Replaced by the personal profile link for restricted roles. */
   managerOnly?: boolean;
+  /** Hidden entirely from restricted roles rather than substituted. */
+  managementOnly?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
@@ -19,12 +22,13 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Maintenance", href: "/maintenance", mark: "M" },
   { label: "Staff", href: "/staff", mark: "S", managerOnly: true },
   { label: "Attendance", href: "/attendance", mark: "A" },
+  { label: "Reports", href: "/reports", mark: "R", managementOnly: true },
   { label: "Settings", href: "/planned/settings", mark: "S", future: true },
 ];
 
 export function AppNav({ canManage }: { canManage: boolean }) {
   const pathname = usePathname();
-  const items = NAV_ITEMS.map((item) => {
+  const items = NAV_ITEMS.filter((item) => canManage || !item.managementOnly).map((item) => {
     if (item.managerOnly && !canManage) {
       return { label: "My profile", href: "/my-profile", mark: "P" };
     }

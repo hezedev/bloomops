@@ -45,14 +45,14 @@ select throws_ok($$select public.attendance_clock_in()$$, '42501', 'Only an acti
 select set_config('request.jwt.claim.sub', 'b0000000-0000-4000-8000-000000000002', true);
 select throws_ok($$select public.create_work_schedule('b1000000-0000-4000-8000-000000000001', current_date, '08:00', '16:00', 30, null)$$, '42501', 'Only active management can manage schedules', 'employees cannot create schedules');
 select throws_ok($$select public.update_attendance_settings(10, 10)$$, '42501', 'Only active management can change attendance settings', 'employees cannot change attendance policy');
-select throws_ok($$insert into public.work_schedules (employee_id, work_date, starts_at, ends_at, created_by) values ('b1000000-0000-4000-8000-000000000001', current_date, now(), now() + interval '8 hours', 'b0000000-0000-4000-8000-000000000002')$$, '42501', NULL, 'employees hold no insert privilege on schedules');
+select throws_ok($$insert into public.work_schedules (employee_id, work_date, starts_at, ends_at, created_by) values ('b1000000-0000-4000-8000-000000000001', public.attendance_business_date(now()), now(), now() + interval '8 hours', 'b0000000-0000-4000-8000-000000000002')$$, '42501', NULL, 'employees hold no insert privilege on schedules');
 
 select set_config('request.jwt.claim.sub', 'b0000000-0000-4000-8000-000000000001', true);
-select lives_ok($$insert into phase5_ids values ('schedule', public.create_work_schedule('b1000000-0000-4000-8000-000000000001', current_date, '08:00', '16:00', 30, 'Acceptance schedule'))$$, 'management can create a scheduled period');
-select throws_ok($$select public.create_work_schedule('b1000000-0000-4000-8000-000000000001', current_date, '08:00', '08:00', 30, null)$$, '23514', 'Scheduled end must be after scheduled start', 'zero-length schedules are rejected');
-select throws_ok($$select public.create_work_schedule('b1000000-0000-4000-8000-000000000001', current_date, '08:00', '16:00', -5, null)$$, '23514', 'Break allowance cannot be negative', 'negative break allowance is rejected');
-select throws_ok($$select public.create_work_schedule('b1000000-0000-4000-8000-000000000001', current_date, '10:00', '18:00', 30, null)$$, '23P01', NULL, 'overlapping schedules for one employee are rejected');
-select throws_ok($$select public.create_work_schedule('b1000000-0000-4000-8000-000000000003', current_date + 1, '08:00', '16:00', 30, null)$$, '23514', 'Choose an active employee', 'schedules require an existing active employee');
+select lives_ok($$insert into phase5_ids values ('schedule', public.create_work_schedule('b1000000-0000-4000-8000-000000000001', public.attendance_business_date(now()), '00:00', '23:59', 30, 'Acceptance schedule'))$$, 'management can create a scheduled period');
+select throws_ok($$select public.create_work_schedule('b1000000-0000-4000-8000-000000000001', public.attendance_business_date(now()), '08:00', '08:00', 30, null)$$, '23514', 'Scheduled end must be after scheduled start', 'zero-length schedules are rejected');
+select throws_ok($$select public.create_work_schedule('b1000000-0000-4000-8000-000000000001', public.attendance_business_date(now()), '08:00', '16:00', -5, null)$$, '23514', 'Break allowance cannot be negative', 'negative break allowance is rejected');
+select throws_ok($$select public.create_work_schedule('b1000000-0000-4000-8000-000000000001', public.attendance_business_date(now()), '10:00', '18:00', 30, null)$$, '23P01', NULL, 'overlapping schedules for one employee are rejected');
+select throws_ok($$select public.create_work_schedule('b1000000-0000-4000-8000-000000000003', public.attendance_business_date(now()) + 1, '08:00', '16:00', 30, null)$$, '23514', 'Choose an active employee', 'schedules require an existing active employee');
 
 -- Trusted clock workflow.
 select set_config('request.jwt.claim.sub', 'b0000000-0000-4000-8000-000000000002', true);

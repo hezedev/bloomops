@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document describes the Phase 1 foundation, Phase 2 task engine, Phase 3 housekeeping extension, Phase 4 maintenance extension, Phase 5 time and attendance, security policies, audit behavior, Storage boundary, and safe development setup. Files in `supabase/migrations/` are the executable schema source of truth.
+This document describes the Phase 1 foundation, Phase 2 task engine, Phase 3 housekeeping extension, Phase 4 maintenance extension, Phase 5 time and attendance, Phase 6 reporting access, security policies, audit behavior, Storage boundary, and safe development setup. Files in `supabase/migrations/` are the executable schema source of truth.
 
 ## Migration strategy
 
@@ -20,6 +20,8 @@ The initial migration is `202608170001_phase_1_foundation.sql`. The forward migr
 `202608180001_phase_4_maintenance.sql` adds maintenance category/severity/impact/photo enums, the task-linked issue extension, reporter access, repair/verification workflows, multiple-blocker-safe apartment synchronization, Housekeeping coexistence, and Phase 4 RLS.
 
 `202608190001_phase_5_time_attendance.sql` adds attendance settings, lightweight work schedules, attendance sessions and breaks, weekly timesheets, an append-only attendance event history, the trusted clock and correction/approval RPCs, and Phase 5 RLS.
+
+Phase 6 adds **no migration**. The management dashboard and reports aggregate existing Phase 1-5 records, so they introduce no tables, enums, functions, or policies. Reporting reads through the same RLS-scoped client as every other screen, which is why a restricted role's aggregate is automatically limited to the rows that role may already see.
 
 ## Schema
 
@@ -281,6 +283,7 @@ The pgTAP suites verify:
 - Owner/manager capabilities, active assignment, Housekeeping/Maintenance isolation, protected transitions, required checklists, comment/attachment/object isolation, archiving, and immutable history.
 - Phase 3 template snapshots, active-job conflicts, cleaner eligibility, direct-bypass protection, photo/checklist gates, apartment-state synchronization, inspection/rework, cancellation, and Maintenance isolation.
 - Phase 4 reporting roles, reporter scoping, maintenance-only assignment, critical-priority coupling, protected fields/transitions, repair/evidence gates, manager-only verification, multiple blockers, safe restoration, inactive denial, and generic task history reuse.
+- Phase 6 reporting-source RLS, anonymous and inactive denial across every reporting source, restricted-role aggregate scoping for tasks, maintenance, housekeeping, attendance, and timesheets, owner/manager full-estate aggregation, reconciliation between dashboard aggregates and the underlying queues, single-classification of workflow tasks, ordered lifecycle timestamps for duration reporting, and continued immutability of task activity and attendance history.
 - Phase 5 anonymous and inactive denial, trusted clock time, duplicate clock-in rejection, break transition rules, clock-out protection during a break, coworker isolation, forged-session and forged-time rejection, schedule authorization and overlap rejection, reasoned and audited corrections, self-correction and self-approval refusal, approved-period protection with reasoned reopen, and append-only history for both application and trusted roles.
 
 Run against the disposable local database with `npm run db:test`. Never point these tests at production.
