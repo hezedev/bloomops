@@ -340,4 +340,4 @@ Layout review at 1440px (dashboard and reports) and 390px (employee overview) fo
 
 **Known limitations.** The standard Turbopack build remains blocked only by this execution environment prohibiting its internal CSS helper from binding a local port; the documented Webpack production build reports no application defect. Running `npm run build` immediately before the Playwright suite leaves a production `.next/` that slows `next dev` enough to cause timeouts — run the browser suite before the production build, or clear `.next` between them. Under heavy machine load the browser suite also times out; a settled machine produced 36/36. Bloom Ops has no reservation source, so arrivals, departures, occupancy, and revenue are absent by design. Reporting makes no payroll, wage, statutory-overtime, or labour-compliance determination — "overtime" means time worked beyond the schedule recorded in Bloom Ops. Aggregation is computed per request; a substantially larger estate would eventually justify database-side rollups. Browser coverage is Chromium only.
 
-**Commit SHA:** `TBD`
+**Commit SHA:** `fc301c3`
