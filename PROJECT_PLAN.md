@@ -67,7 +67,7 @@ Final validation passed from a clean local database for both migrations and seed
 
 Nine Playwright Chromium scenarios passed for logged-out, Owner/Admin, Manager, Housekeeping, Maintenance, and inactive-user flows; direct-navigation/request abuse; CRUD; empty, validation, authentication-failure, and access-denied states; and responsive coverage at 1440px desktop and 390px mobile. Generated screenshots were visually inspected and remained ignored by Git. The standard Turbopack build remains blocked only by the execution sandbox's prohibition on binding an internal helper port; it did not report an application defect. Phase 2 remains `NOT STARTED`.
 
-**Commit SHA:** `TBD`
+**Commit SHA:** `8e4d14b`
 
 ## Phase 2 — Task Management
 
@@ -113,7 +113,7 @@ Database triggers and RLS enforce active assignment, the documented `todo → in
 
 Final clean validation passed all three migrations and seed data, local fake-user bootstrap, schema lint, 55 pgTAP checks (13 Phase 1 + 42 Phase 2), 16 domain tests (10 Phase 1 + 6 Phase 2), ESLint, TypeScript, the Webpack production build, 14 Playwright Chromium scenarios (9 Phase 1 + 5 Phase 2), screenshot inspection at 1440px and 390px, secret/boundary scans, repository inspection, and `git diff --check`. The standard Turbopack build remains blocked only by the documented sandbox prohibition on binding its internal helper port; the Webpack build reports no application defect. Phase 3 remains `NOT STARTED`.
 
-**Commit SHA:** `TBD`
+**Commit SHA:** `86f18d6`
 
 ## Phase 3 — Housekeeping
 
@@ -160,7 +160,7 @@ The responsive application now provides a dedicated manager queue, filters, clea
 
 Final clean validation passed all four migrations and seed data, two consecutive idempotent local bootstrap runs, Supabase schema lint, 92 pgTAP checks (13 Phase 1 + 42 Phase 2 + 37 Phase 3), 19 domain tests, ESLint, TypeScript, the Webpack production build, and 19 Playwright Chromium scenarios (9 Phase 1 + 5 Phase 2 + 5 Phase 3). Phase 3 screenshots at 1440px and 390px were visually inspected, secret and later-phase boundary scans were clean, and `git diff --check` passed. The standard Turbopack build remains blocked only by this execution environment prohibiting its internal CSS helper from binding a local port; the documented Webpack production build reports no application defect.
 
-**Commit SHA:** `TBD`
+**Commit SHA:** `4eadc3b`
 
 ## Phase 4 — Maintenance
 
@@ -279,7 +279,7 @@ Layout review at 1440px (attendance board and schedules), 1440px (correction scr
 
 **Known limitations.** The standard Turbopack build remains blocked only by this execution environment prohibiting its internal CSS helper from binding a local port; the documented Webpack production build reports no application defect. Phase 5 records operational time only and makes no payroll, wage, statutory-overtime, holiday-pay, or legal-compliance determination — "overtime" means time worked beyond the schedule recorded in Bloom Ops. Clocking is browser-based with no geofencing, biometric, kiosk, QR/NFC, or offline capture. Schedules are deliberately not a rota engine: no recurrence, availability, open shifts, swaps, or automatic assignment. Phase 5 e2e fixtures are rebuilt inside the spec because the Phase 1 employee-lifecycle test deletes and restores every employee record, which cascade-deletes attendance rows. Browser coverage is Chromium only.
 
-**Commit SHA:** `TBD`
+**Commit SHA:** `34b50bd`
 
 ## Phase 6 — Management Dashboard & Reporting
 
