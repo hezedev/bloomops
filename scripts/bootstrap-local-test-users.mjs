@@ -33,6 +33,181 @@ const MAINTENANCE_SCENARIOS = [
   { taskId: "70000000-0000-4000-8000-000000000007", issueId: "71000000-0000-4000-8000-000000000007", title: "Repair courtyard gate latch", location: "Courtyard access gate", category: "access_lock", severity: "major", impact: "degraded", priority: "high", status: "rejected", assigned: true, resolution: "Latch aligned and closing force adjusted." },
 ];
 
+
+const ATTENDANCE_TZ = "Europe/Vienna";
+const ATTENDANCE_DEMO_EMPLOYEE = {
+  id: "22000000-0000-4000-8000-000000000001",
+  first_name: "Sofia",
+  last_name: "Lang",
+  email: "sofia.lang@example.test",
+  department: "operations",
+  job_title: "Guest Services Assistant",
+  is_active: true,
+  notes: "Attendance exception demo employee.",
+};
+const EMPLOYEE_IDS = {
+  manager: "20000000-0000-4000-8000-000000000001",
+  cleaner: "20000000-0000-4000-8000-000000000002",
+  maintenance: "20000000-0000-4000-8000-000000000003",
+  unlinkedMaintenance: "20000000-0000-4000-8000-000000000005",
+  demo: ATTENDANCE_DEMO_EMPLOYEE.id,
+};
+const SCHEDULE_IDS = Array.from({ length: 9 }, (_, index) => `a1000000-0000-4000-8000-00000000000${index + 1}`);
+const SESSION_IDS = Array.from({ length: 9 }, (_, index) => `a2000000-0000-4000-8000-00000000000${index + 1}`);
+const BREAK_IDS = Array.from({ length: 6 }, (_, index) => `a3000000-0000-4000-8000-00000000000${index + 1}`);
+const TIMESHEET_IDS = Array.from({ length: 3 }, (_, index) => `a4000000-0000-4000-8000-00000000000${index + 1}`);
+
+function zoneOffsetMs(instantMs) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: ATTENDANCE_TZ,
+    hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  });
+  const parts = Object.fromEntries(
+    formatter.formatToParts(new Date(instantMs)).filter((part) => part.type !== "literal").map((part) => [part.type, part.value]),
+  );
+  return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second) - instantMs;
+}
+
+/** Interpret a Vienna wall-clock date/time as an absolute instant, DST included. */
+function viennaInstant(dateText, timeText) {
+  const naive = Date.parse(`${dateText}T${timeText}:00Z`);
+  let guess = naive - zoneOffsetMs(naive);
+  guess = naive - zoneOffsetMs(guess);
+  return new Date(guess).toISOString();
+}
+
+function viennaDate(instantMs) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: ATTENDANCE_TZ, year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date(instantMs));
+}
+
+function shiftDate(dateText, days) {
+  const parsed = new Date(`${dateText}T00:00:00Z`);
+  parsed.setUTCDate(parsed.getUTCDate() + days);
+  return parsed.toISOString().slice(0, 10);
+}
+
+function mondayOf(dateText) {
+  const parsed = new Date(`${dateText}T00:00:00Z`);
+  const isoDay = parsed.getUTCDay() === 0 ? 7 : parsed.getUTCDay();
+  return shiftDate(dateText, -(isoDay - 1));
+}
+
+function relative(hours) {
+  return new Date(Date.now() - hours * 3_600_000).toISOString();
+}
+
+/**
+ * Representative local-only attendance data. Every scenario uses employees without a
+ * login or closed historical sessions, so the linked acceptance identities remain free
+ * to clock in during browser testing.
+ */
+async function bootstrapAttendanceScenarios(admin, managerProfileId, cleanerProfileId) {
+  const { error: demoError } = await admin.from("employees").upsert(ATTENDANCE_DEMO_EMPLOYEE);
+  if (demoError) throw demoError;
+
+  for (const [table, ids] of [
+    ["attendance_breaks", BREAK_IDS],
+    ["attendance_sessions", SESSION_IDS],
+    ["work_schedules", SCHEDULE_IDS],
+  ]) {
+    const { error } = await admin.from(table).delete().in("id", ids);
+    if (error) throw error;
+  }
+  // Timesheets are unique per employee and period, so acceptance runs can leave rows
+  // with other identifiers behind. Clear by employee rather than by fixture id.
+  const { error: timesheetCleanupError } = await admin
+    .from("timesheets")
+    .delete()
+    .eq("employee_id", EMPLOYEE_IDS.cleaner);
+  if (timesheetCleanupError) throw timesheetCleanupError;
+
+  const today = viennaDate(Date.now());
+  const yesterday = shiftDate(today, -1);
+  const staleDate = viennaDate(Date.now() - 20 * 3_600_000);
+  const thisMonday = mondayOf(today);
+  const lastMonday = shiftDate(thisMonday, -7);
+  const priorMonday = shiftDate(thisMonday, -14);
+
+  const schedules = [
+    // Working now.
+    { id: SCHEDULE_IDS[0], employee_id: EMPLOYEE_IDS.manager, work_date: today, starts_at: viennaInstant(today, "08:00"), ends_at: viennaInstant(today, "16:00"), unpaid_break_minutes: 30, notes: "Front-of-house cover.", created_by: managerProfileId },
+    // Currently on break.
+    { id: SCHEDULE_IDS[1], employee_id: EMPLOYEE_IDS.unlinkedMaintenance, work_date: today, starts_at: viennaInstant(today, "08:00"), ends_at: viennaInstant(today, "16:00"), unpaid_break_minutes: 30, notes: "Planned maintenance round.", created_by: managerProfileId },
+    // Scheduled but never clocked in: the schedule already started.
+    { id: SCHEDULE_IDS[2], employee_id: EMPLOYEE_IDS.maintenance, work_date: today, starts_at: relative(3), ends_at: relative(-5), unpaid_break_minutes: 30, notes: "Standby shift.", created_by: managerProfileId },
+    // Late arrival and overtime day.
+    { id: SCHEDULE_IDS[3], employee_id: EMPLOYEE_IDS.cleaner, work_date: yesterday, starts_at: viennaInstant(yesterday, "08:00"), ends_at: viennaInstant(yesterday, "16:00"), unpaid_break_minutes: 30, notes: "Checkout turnovers.", created_by: managerProfileId },
+    // Missing clock-out: opened 20 hours ago and never closed.
+    { id: SCHEDULE_IDS[4], employee_id: EMPLOYEE_IDS.demo, work_date: staleDate, starts_at: relative(20), ends_at: relative(12), unpaid_break_minutes: 30, notes: "Guest services desk.", created_by: managerProfileId },
+  ];
+
+  const historyDays = [
+    { date: shiftDate(lastMonday, 0), scheduleId: SCHEDULE_IDS[5], sessionId: SESSION_IDS[4], breakId: BREAK_IDS[2] },
+    { date: shiftDate(lastMonday, 1), scheduleId: SCHEDULE_IDS[6], sessionId: SESSION_IDS[5], breakId: BREAK_IDS[3] },
+    { date: shiftDate(priorMonday, 0), scheduleId: SCHEDULE_IDS[7], sessionId: SESSION_IDS[6], breakId: BREAK_IDS[4] },
+    { date: shiftDate(priorMonday, 1), scheduleId: SCHEDULE_IDS[8], sessionId: SESSION_IDS[7], breakId: BREAK_IDS[5] },
+  ];
+  for (const day of historyDays) {
+    schedules.push({
+      id: day.scheduleId, employee_id: EMPLOYEE_IDS.cleaner, work_date: day.date,
+      starts_at: viennaInstant(day.date, "08:00"), ends_at: viennaInstant(day.date, "16:00"),
+      unpaid_break_minutes: 30, notes: null, created_by: managerProfileId,
+    });
+  }
+
+  const { error: scheduleError } = await admin.from("work_schedules").insert(schedules);
+  if (scheduleError) throw scheduleError;
+
+  const sessions = [
+    { id: SESSION_IDS[0], employee_id: EMPLOYEE_IDS.manager, work_date: today, clocked_in_at: relative(3), clocked_out_at: null, status: "open", source: "employee", schedule_id: SCHEDULE_IDS[0] },
+    { id: SESSION_IDS[1], employee_id: EMPLOYEE_IDS.unlinkedMaintenance, work_date: today, clocked_in_at: relative(4), clocked_out_at: null, status: "on_break", source: "employee", schedule_id: SCHEDULE_IDS[1] },
+    { id: SESSION_IDS[2], employee_id: EMPLOYEE_IDS.cleaner, work_date: yesterday, clocked_in_at: viennaInstant(yesterday, "08:25"), clocked_out_at: viennaInstant(yesterday, "16:45"), status: "closed", source: "employee", schedule_id: SCHEDULE_IDS[3] },
+    { id: SESSION_IDS[3], employee_id: EMPLOYEE_IDS.demo, work_date: staleDate, clocked_in_at: relative(20), clocked_out_at: null, status: "open", source: "employee", schedule_id: SCHEDULE_IDS[4] },
+  ];
+  for (const day of historyDays) {
+    sessions.push({
+      id: day.sessionId, employee_id: EMPLOYEE_IDS.cleaner, work_date: day.date,
+      clocked_in_at: viennaInstant(day.date, "08:00"), clocked_out_at: viennaInstant(day.date, "16:00"),
+      status: "closed", source: "employee", schedule_id: day.scheduleId,
+    });
+  }
+  const { error: sessionError } = await admin.from("attendance_sessions").insert(sessions);
+  if (sessionError) throw sessionError;
+
+  const breaks = [
+    { id: BREAK_IDS[0], session_id: SESSION_IDS[1], started_at: relative(0.35), ended_at: null, source: "employee" },
+    { id: BREAK_IDS[1], session_id: SESSION_IDS[2], started_at: viennaInstant(yesterday, "12:00"), ended_at: viennaInstant(yesterday, "12:30"), source: "employee" },
+  ];
+  for (const day of historyDays) {
+    breaks.push({
+      id: day.breakId, session_id: day.sessionId,
+      started_at: viennaInstant(day.date, "12:00"), ended_at: viennaInstant(day.date, "12:30"), source: "employee",
+    });
+  }
+  const { error: breakError } = await admin.from("attendance_breaks").insert(breaks);
+  if (breakError) throw breakError;
+
+  const reviewedAt = new Date().toISOString();
+  const { error: timesheetError } = await admin.from("timesheets").insert([
+    {
+      id: TIMESHEET_IDS[0], employee_id: EMPLOYEE_IDS.cleaner, period_start: lastMonday,
+      period_end: shiftDate(lastMonday, 6), status: "submitted",
+      submitted_by: cleanerProfileId, submitted_at: reviewedAt,
+    },
+    {
+      id: TIMESHEET_IDS[1], employee_id: EMPLOYEE_IDS.cleaner, period_start: priorMonday,
+      period_end: shiftDate(priorMonday, 6), status: "approved",
+      submitted_by: cleanerProfileId, submitted_at: reviewedAt,
+      reviewed_by: managerProfileId, reviewed_at: reviewedAt,
+    },
+  ]);
+  if (timesheetError) throw timesheetError;
+}
+
 async function bootstrapMaintenanceScenarios(admin, managerId, maintenanceId) {
   for (const [index, scenario] of MAINTENANCE_SCENARIOS.entries()) {
     const { data: existing, error: existingError } = await admin.from("tasks").select("id").eq("id", scenario.taskId).maybeSingle();
@@ -162,6 +337,7 @@ export async function bootstrapLocalTestUsers({ password = getTestPassword() } =
   let managerId;
   let cleanerId;
   let maintenanceId;
+  let cleanerProfileId;
 
   for (const definition of LOCAL_TEST_USERS) {
     let user = existingData.users.find((candidate) => candidate.email === definition.email);
@@ -215,6 +391,7 @@ export async function bootstrapLocalTestUsers({ password = getTestPassword() } =
         const { data: cleaner, error: cleanerError } = await admin.from("employees").select("id").eq("email", definition.employeeEmail).single();
         if (cleanerError) throw cleanerError;
         cleanerId = cleaner.id;
+        cleanerProfileId = user.id;
       }
       if (definition.role === "maintenance") {
         const { data: worker, error: workerError } = await admin.from("employees").select("id").eq("email", definition.employeeEmail).single();
@@ -232,9 +409,10 @@ export async function bootstrapLocalTestUsers({ password = getTestPassword() } =
     });
   }
 
-  if (!managerId || !cleanerId || !maintenanceId) throw new Error("Local workflow fixtures require manager, cleaner, and maintenance test identities.");
+  if (!managerId || !cleanerId || !maintenanceId || !cleanerProfileId) throw new Error("Local workflow fixtures require manager, cleaner, and maintenance test identities.");
   await bootstrapHousekeepingScenarios(admin, managerId, cleanerId);
   await bootstrapMaintenanceScenarios(admin, managerId, maintenanceId);
+  await bootstrapAttendanceScenarios(admin, managerId, cleanerProfileId);
 
   return results;
 }

@@ -128,6 +128,67 @@ export const maintenanceWorkSchema = z.object({
   resolution_summary: optionalText(3000),
 });
 
+const localTime = z.string().regex(/^\d{2}:\d{2}$/, "Use a valid time.");
+
+export const workScheduleSchema = z
+  .object({
+    employee_id: z.string().uuid("Choose an employee."),
+    work_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date."),
+    start_local: localTime,
+    end_local: localTime,
+    unpaid_break_minutes: z.coerce
+      .number()
+      .int("Use whole minutes.")
+      .min(0, "Break minutes cannot be negative.")
+      .max(480, "Break minutes cannot exceed 480."),
+    notes: optionalText(1000),
+  })
+  .superRefine((value, context) => {
+    if (value.start_local === value.end_local) {
+      context.addIssue({
+        code: "custom",
+        path: ["end_local"],
+        message: "Scheduled end must differ from the start.",
+      });
+    }
+  });
+
+const correctionMoment = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Use a valid local date and time.");
+
+export const attendanceCorrectionSchema = z
+  .object({
+    clocked_in_local: correctionMoment,
+    clocked_out_local: z.preprocess(
+      (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+      correctionMoment.nullable(),
+    ),
+    reason: z.string().trim().min(5, "Explain the correction in at least 5 characters.").max(1000),
+  })
+  .superRefine((value, context) => {
+    if (value.clocked_out_local && value.clocked_out_local <= value.clocked_in_local) {
+      context.addIssue({
+        code: "custom",
+        path: ["clocked_out_local"],
+        message: "Clock-out must be after clock-in.",
+      });
+    }
+  });
+
+export const attendanceSettingsSchema = z.object({
+  late_grace_minutes: z.coerce.number().int().min(0).max(120),
+  early_departure_grace_minutes: z.coerce.number().int().min(0).max(120),
+});
+
+export const timesheetReviewSchema = z.object({
+  action: z.enum(["approve", "return", "reopen"]),
+  note: optionalText(1000),
+});
+
+export type WorkScheduleInput = z.infer<typeof workScheduleSchema>;
+export type AttendanceCorrectionInput = z.infer<typeof attendanceCorrectionSchema>;
+
 export type ApartmentInput = z.infer<typeof apartmentSchema>;
 export type EmployeeInput = z.infer<typeof employeeSchema>;
 export type TaskInput = z.infer<typeof taskSchema>;

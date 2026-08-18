@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document describes the Phase 1 foundation, Phase 2 task engine, Phase 3 housekeeping extension, Phase 4 maintenance extension, security policies, audit behavior, Storage boundary, and safe development setup. Files in `supabase/migrations/` are the executable schema source of truth.
+This document describes the Phase 1 foundation, Phase 2 task engine, Phase 3 housekeeping extension, Phase 4 maintenance extension, Phase 5 time and attendance, security policies, audit behavior, Storage boundary, and safe development setup. Files in `supabase/migrations/` are the executable schema source of truth.
 
 ## Migration strategy
 
@@ -18,6 +18,8 @@ The initial migration is `202608170001_phase_1_foundation.sql`. The forward migr
 `202608170004_phase_3_housekeeping.sql` adds cleaning types, checklist templates, the task-linked housekeeping job extension, photo context, guarded apartment synchronization, workflow RPCs, Phase 3 RLS, and representative templates.
 
 `202608180001_phase_4_maintenance.sql` adds maintenance category/severity/impact/photo enums, the task-linked issue extension, reporter access, repair/verification workflows, multiple-blocker-safe apartment synchronization, Housekeeping coexistence, and Phase 4 RLS.
+
+`202608190001_phase_5_time_attendance.sql` adds attendance settings, lightweight work schedules, attendance sessions and breaks, weekly timesheets, an append-only attendance event history, the trusted clock and correction/approval RPCs, and Phase 5 RLS.
 
 ## Schema
 
@@ -81,6 +83,45 @@ Cleaning types are `checkout`, `routine`, `deep`, and `linen_service`. Instantia
 
 Categories cover the principal property systems plus general/other. Severity is `minor`, `moderate`, `major`, or `critical`; operational impact is `none`, `degraded`, or `out_of_service`. `task_attachments.maintenance_context` classifies reported, diagnostic, during-repair, repaired-condition, damage, or other evidence while retaining the existing private bucket and policies.
 
+### Phase 5 attendance tables
+
+- `attendance_settings`: single-row company policy holding the operational timezone and the late-arrival/early-departure grace minutes.
+- `work_schedules`: employee, work date, absolute start/end, unpaid break minutes, notes, `scheduled`/`cancelled` state, creator, and timestamps.
+- `attendance_sessions`: employee, business work date, clock-in, optional clock-out, `open`/`on_break`/`closed` state, `employee`/`manager_correction` source, and an optional matched schedule.
+- `attendance_breaks`: session-scoped start/end with the same source classification.
+- `timesheets`: employee, Monday-anchored weekly period, `open`/`submitted`/`approved`/`returned` state, submitter, reviewer, and review note.
+- `attendance_events`: append-only history of clock, correction, timesheet, schedule, and settings events with actor, reason, and before/after JSON snapshots.
+
+### Timezone and DST model
+
+Bloom Living operates in Austria and the operational timezone is `Europe/Vienna`, stored in `attendance_settings.timezone`.
+
+- Every moment is stored as `timestamptz`, so values are absolute instants rather than wall-clock strings.
+- A business date is derived with `attendance_business_date(moment)`, which converts the instant into the operational timezone. A session opened at 23:30 UTC therefore belongs to the following Vienna day.
+- Durations are computed from the difference between absolute instants, so a shift spanning a DST transition yields true elapsed time rather than wall-clock arithmetic.
+- Managers enter schedules and corrections as local wall-clock values. `create_work_schedule` takes a date plus local start/end times, and the correction functions take `YYYY-MM-DDTHH:MM` text converted by `attendance_local_to_instant`. The database remains the single authority on timezone conversion; the application never performs offset arithmetic.
+- Overnight work is supported because a schedule stores absolute start and end instants. When the local end time is earlier than or equal to the local start time, `create_work_schedule` rolls the end to the next day. A local end exactly equal to the local start is rejected rather than being treated as a 24-hour period.
+
+### Trusted time
+
+Employee clock actions never accept a client-supplied timestamp. `attendance_clock_in`, `attendance_start_break`, `attendance_end_break`, and `attendance_clock_out` take no moment argument and read `clock_timestamp()` inside a `SECURITY DEFINER` function. `clock_timestamp()` is used rather than `now()` so each event records the moment it actually happened instead of the enclosing transaction's start time.
+
+Manager corrections intentionally accept an explicit local moment, but require a reason of at least five characters, validate ordering and span, and record before/after snapshots.
+
+### Phase 5 integrity enforcement
+
+- A partial unique index allows at most one `open` or `on_break` session per employee, independent of calendar day.
+- A partial unique index allows at most one unfinished break per session.
+- Check constraints reject a clock-out at or before its clock-in, a session longer than 24 hours, a break ending at or before it starts, an inconsistent closed state, a negative or oversized unpaid break, and a weekly period that is not a Monday-anchored seven days.
+- A GiST exclusion constraint rejects overlapping `scheduled` periods for the same employee.
+- Clocking out while a break is running is rejected rather than silently closing the break. This behaviour is deliberate and covered by tests.
+- A break is always created against the caller's own open session, so it can never belong to another employee or fall outside its session.
+- Corrections cannot move a session outside its recorded breaks, and a corrected break must stay inside its session.
+- A correction is refused while the covering week is `approved`; management must reopen the week first, with a reason.
+- Approval is refused while the week still contains an open session or unfinished break, and nobody may review their own timesheet.
+- A manager cannot correct their own attendance record unless they are an Owner/Admin.
+- `attendance_events` rejects every update and delete through a trigger, so even a trusted role cannot rewrite history. Its identifiers are plain columns rather than foreign keys, matching `audit_log`, because an append-only history must survive deletion of the record it describes and a referential action such as `ON DELETE SET NULL` would itself be a forbidden rewrite.
+
 ## Row Level Security
 
 RLS is enabled on all Phase 1 public tables. Anonymous receives no table privileges or policies.
@@ -99,6 +140,14 @@ RLS is enabled on all Phase 1 public tables. Anonymous receives no table privile
 | Housekeeping templates/items | Read/manage | Read/manage | Read only while active |
 | `housekeeping_jobs` | Read/create/update | Read/create/update | Assigned Housekeeping only; Maintenance none |
 | `maintenance_issues` | Read/manage | Read/manage | Assigned Maintenance or own report only; workflow RPCs constrain writes |
+| `work_schedules` | Read all; manage via RPC | Read all; manage via RPC | Read own only |
+| `attendance_sessions` | Read all | Read all | Read own only |
+| `attendance_breaks` | Read all | Read all | Read own session breaks only |
+| `timesheets` | Read all; review via RPC | Read all; review via RPC | Read own; submit own via RPC |
+| `attendance_events` | Read all | Read all | Read own only |
+| `attendance_settings` | Read; update via RPC | Read; update via RPC | Read only |
+
+Application roles hold **no** insert, update, or delete privilege on any Phase 5 table. Every Phase 5 write goes through a `SECURITY DEFINER` workflow function, so a client cannot forge an employee reference, a clock time, or an approval field even with a valid session.
 
 Helper functions (`current_app_role`, `is_active_user`, `can_manage_operations`, and `is_owner_admin`) are `SECURITY DEFINER`, use an empty search path, and are executable only by `authenticated`. This avoids recursive profile-policy evaluation while keeping the logic centralized.
 
@@ -159,7 +208,7 @@ Deactivating an employee record does not automatically deactivate a linked login
 
 ## Local seed data
 
-`supabase/seed.sql` contains deterministic `.test` employee emails, apartments covering operational states, and four reusable housekeeping templates. It contains no passwords, Auth users, secrets, or reservations. The local Auth bootstrap adds task-linked housekeeping and maintenance scenarios after the fake workflow identities exist.
+`supabase/seed.sql` contains deterministic `.test` employee emails, apartments covering operational states, and four reusable housekeeping templates. It contains no passwords, Auth users, secrets, or reservations. The local Auth bootstrap adds task-linked housekeeping and maintenance scenarios after the fake workflow identities exist, plus representative attendance scenarios: an employee working now, an employee on break, a rostered employee who never clocked in, a completed late/overtime day, a session missing its clock-out, a submitted week awaiting approval, and an approved historical week. Those fixtures use employees without a login or closed historical sessions, so the linked acceptance identities stay free to clock in during browser testing.
 
 Recreate it with:
 
@@ -232,6 +281,7 @@ The pgTAP suites verify:
 - Owner/manager capabilities, active assignment, Housekeeping/Maintenance isolation, protected transitions, required checklists, comment/attachment/object isolation, archiving, and immutable history.
 - Phase 3 template snapshots, active-job conflicts, cleaner eligibility, direct-bypass protection, photo/checklist gates, apartment-state synchronization, inspection/rework, cancellation, and Maintenance isolation.
 - Phase 4 reporting roles, reporter scoping, maintenance-only assignment, critical-priority coupling, protected fields/transitions, repair/evidence gates, manager-only verification, multiple blockers, safe restoration, inactive denial, and generic task history reuse.
+- Phase 5 anonymous and inactive denial, trusted clock time, duplicate clock-in rejection, break transition rules, clock-out protection during a break, coworker isolation, forged-session and forged-time rejection, schedule authorization and overlap rejection, reasoned and audited corrections, self-correction and self-approval refusal, approved-period protection with reasoned reopen, and append-only history for both application and trusted roles.
 
 Run against the disposable local database with `npm run db:test`. Never point these tests at production.
 

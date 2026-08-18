@@ -4,11 +4,11 @@
 
 This document describes the implemented Bloom Ops technical foundation, its trust boundaries, and the decisions that keep operational records secure and auditable. It should evolve through versioned changes as later phases are approved.
 
-## System context through Phase 4
+## System context through Phase 5
 
 Bloom Ops is an internal Next.js application backed by Supabase Auth, Postgres, the Supabase Data API, and a private Supabase Storage bucket. It currently owns staff profiles, employee records, apartment records, operational tasks, task collaboration/history, and their audit records.
 
-The booking engine, public website, payments, guest self-check-in, reservations, attendance, payroll, inventory, external notifications, and management reporting remain outside the system.
+The booking engine, public website, payments, guest self-check-in, reservations, payroll, inventory, external notifications, and management reporting remain outside the system.
 
 ## Application architecture
 
@@ -52,6 +52,18 @@ Reusable `housekeeping_checklist_templates` and ordered template items are manag
 
 Severity expresses fault seriousness separately from task priority; critical issues require High or Urgent scheduling. Only management can assign work or declare an apartment out of service. Other authorized reporters create an unassigned, nonblocking issue through the same atomic database workflow. Categorized maintenance photos reuse the private task bucket.
 
+### Time and attendance
+
+`attendance_sessions` is a first-class operational record rather than a task extension: attendance is not work assignment, and mixing it with `task_activity` semantics would blur two different audit stories. A session owns clock-in, optional clock-out, state, source, and an optional link to the schedule it satisfied. `attendance_breaks` are session-scoped intervals. Multiple historical sessions per employee per day are supported; the invariant is at most one open session per employee at a time, enforced by a partial unique index.
+
+`work_schedules` is a deliberately small planning record — employee, date, absolute start/end, unpaid break, notes, and state. It is not a rota engine: there is no recurrence, availability, open shift, swap, forecasting, or automatic assignment.
+
+`timesheets` anchors a Monday-to-Sunday approval period per employee. Weekly and monthly figures are always derived from the underlying sessions and schedules rather than stored as totals, so a correction cannot leave a summary stale.
+
+`attendance_events` is the append-only attendance history, separate from both `audit_log` and `task_activity`. Row-level snapshots still reach `audit_log` through the shared trigger; `attendance_events` additionally records the operational meaning of each change with its actor, reason, and before/after values.
+
+Every Phase 5 write goes through a `SECURITY DEFINER` workflow function. Application roles hold only `SELECT` on the attendance tables, so the trust boundary for attendance is the database function, not the client.
+
 ## Authentication and authorization
 
 1. Staff sign in with email and password through Supabase Auth.
@@ -63,7 +75,7 @@ Severity expresses fault seriousness separately from task priority; critical iss
 
 The UI adapts to roles, but hiding controls is never treated as authorization.
 
-## Role capabilities through Phase 4
+## Role capabilities through Phase 5
 
 | Capability | Owner/Admin | Manager | Housekeeping | Maintenance |
 | --- | --- | --- | --- | --- |
@@ -85,6 +97,14 @@ The UI adapts to roles, but hiding controls is never treated as authorization.
 | Assign/triage/set out of service | Yes | Yes | No | No |
 | Execute assigned maintenance work | Yes | Yes | No | Yes |
 | Verify/reject/close maintenance | Yes | Yes | No | No |
+| Clock in/out and manage own breaks | Yes, if linked | Yes, if linked | Yes | Yes |
+| View own schedule, hours, and timesheets | Yes | Yes | Yes | Yes |
+| View all staff attendance | Yes | Yes | No | No |
+| Create/cancel work schedules | Yes | Yes | No | No |
+| Correct attendance records | Yes | Yes, except own | No | No |
+| Submit own timesheet | Yes | Yes | Yes | Yes |
+| Approve/return/reopen timesheets | Yes, except own | Yes, except own | No | No |
+| Change attendance grace policy | Yes | Yes | No | No |
 
 ## Data flow and business logic
 
@@ -124,7 +144,10 @@ Task images use the non-public `task-attachments` bucket. Object names begin wit
 - User invitation and role administration have no application UI; they use trusted Supabase administration plus database updates.
 - The global audit log has no interface; task-specific activity is visible on task details.
 - Browser acceptance is automated with Playwright against local Supabase, including multi-role authorization abuse checks and 1440px/390px responsive coverage.
-- Phase 5+ navigation remains transparent placeholders and contains no simulated workflow.
+- Phase 6 navigation remains a transparent placeholder and contains no simulated workflow.
+- Attendance records operational time only. It performs no payroll, wage, statutory overtime, holiday-pay, or legal-compliance calculation, and has no external payroll export.
+- "Overtime" in Phase 5 means time worked beyond the scheduled duration recorded in Bloom Ops. It is an operational variance, not a legal or payroll determination.
+- Clocking is browser-based. There is no geofencing, GPS, biometric, kiosk, QR, or NFC capture, and no offline queueing.
 
 ## Architecture decisions
 

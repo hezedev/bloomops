@@ -7,6 +7,9 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: [["list"], ["html", { open: "never" }]],
+  // The suite runs against `next dev`, where a route's first navigation includes
+  // compilation; the default 5s expectation timeout is too tight for that.
+  expect: { timeout: 10_000 },
   use: {
     baseURL: "http://127.0.0.1:3100",
     trace: "retain-on-failure",

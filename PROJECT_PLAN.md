@@ -217,11 +217,11 @@ Defects found and fixed during closure:
 
 Known limitations: the standard Turbopack build remains blocked only by this execution environment prohibiting its internal CSS helper from binding a local port; the documented Webpack production build reports no application defect. Post-Phase-4 cleanup: the stale `/planned/housekeeping` placeholder was corrected to redirect to the live `/housekeeping` route, with browser regression coverage including a negative-control verification.
 
-**Commit SHA:** `TBD`
+**Commit SHA:** `d15101c` (Phase 4 completion). Follow-up cleanup commit `2d75b10` redirects the stale `/planned/housekeeping` placeholder.
 
 ## Phase 5 — Time & Attendance
 
-**Status:** NOT STARTED
+**Status:** COMPLETE
 
 **Goal:** Record and approve trustworthy employee attendance while making exceptions and corrections explicit and auditable.
 
@@ -247,17 +247,37 @@ Known limitations: the standard Turbopack build remains blocked only by this exe
 
 ### Validation checklist
 
-- [ ] Test standard shifts, breaks, overnight/boundary cases, and missing or invalid events.
-- [ ] Verify late, early, overtime, scheduled-hours, and actual-hours calculations against agreed examples.
-- [ ] Test correction and approval permissions and immutable audit history.
-- [ ] Verify weekly/monthly summaries against source events.
-- [ ] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
-- [ ] Test representative mobile employee and desktop manager workflows.
-- [ ] Run `git diff --check`.
+- [x] Test standard shifts, breaks, overnight/boundary cases, and missing or invalid events.
+- [x] Verify late, early, overtime, scheduled-hours, and actual-hours calculations against agreed examples.
+- [x] Test correction and approval permissions and immutable audit history.
+- [x] Verify weekly/monthly summaries against source events.
+- [x] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
+- [x] Test representative mobile employee and desktop manager workflows.
+- [x] Run `git diff --check`.
 
 ### Completion notes
 
-_To be completed after validation._
+**Delivered model.** `202608190001_phase_5_time_attendance.sql` adds six tables — `attendance_settings`, `work_schedules`, `attendance_sessions`, `attendance_breaks`, `timesheets`, and the append-only `attendance_events` — plus sixteen workflow functions. Application roles hold **only `SELECT`** on every Phase 5 table; every write goes through a `SECURITY DEFINER` function, so the trust boundary is the database, not the client.
+
+**Timezone and trusted time.** The operational timezone is `Europe/Vienna`. Moments are stored as `timestamptz`; business dates are derived by converting to that zone and durations are computed from absolute instants, so DST transitions yield true elapsed time. Employee clock actions take no moment argument and read `clock_timestamp()` inside the function — never a browser value. Manager corrections take a local `YYYY-MM-DDTHH:MM` string that the database converts, keeping timezone authority in one place.
+
+**Deliberate design decisions.** Clocking out while a break is running is rejected rather than silently closing the break. Overnight schedules are supported by rolling a local end at or before the local start to the next day, while an end exactly equal to the start is rejected. A manager cannot correct their own record unless they are an Owner/Admin, and nobody may review their own timesheet. Submission and approval are refused while a week still holds an open session or unfinished break; a correction inside an approved week is refused until the week is reopened with a reason.
+
+**Validation.** Clean `supabase db reset` applied all six migrations plus seed data. Supabase schema lint reported **no schema errors (0 warnings)**. Two consecutive `bootstrap:test-users` runs produced identical output and stable fixture counts. pgTAP/RLS: **190/190 passed** across 5 files (13 Phase 1 + 42 Phase 2 + 37 Phase 3 + 35 Phase 4 + 63 Phase 5), run against a freshly reset database. Domain unit tests: **53/53 passed** across 6 files (22 existing + 31 Phase 5). Playwright Chromium regression: **30/30 passed** (9 Phase 1 + 5 Phase 2 + 5 Phase 3 + 5 Phase 4 + 6 Phase 5), green on three consecutive full runs. ESLint, TypeScript, the Webpack production build, and `git diff --check` all passed. The secret scan found no key material, no tracked `.env.local`, and no `service_role` reference in client bundles; the later-phase boundary scan found no payroll, wage, statutory, geofencing, biometric, kiosk, rota-engine, leave, or AI code — every payroll/wage match is an explicit disclaimer.
+
+Layout review at 1440px (attendance board and schedules), 1440px (correction screen), and 390px (employee clock console) found no horizontal overflow, clipped controls, or unusable forms, and confirmed loading, empty, success, and error states.
+
+**Defects found and fixed during the phase.**
+
+1. The clock RPCs originally used `now()`, the transaction timestamp, so two clock actions inside one transaction produced identical moments and violated the positive-duration break constraint. They now use `clock_timestamp()`, which is both correct for time tracking and still entirely server-side.
+2. `attendance_events` originally carried foreign keys with `ON DELETE SET NULL`. That referential action is itself an `UPDATE`, which the append-only trigger correctly blocked, making any session deletion fail. Identifiers are now plain columns, matching `audit_log`: history survives deletion of the record it describes.
+3. `create_work_schedule` treated a local end equal to the local start as a 24-hour overnight period. It is now rejected in the database, matching the application rule.
+4. Three attendance tables rendered their header row with `table-head` but not `table-row`, so the grid never applied and headers collapsed into one run-together string. Caught by screenshot review, not by any assertion.
+5. Three forms on the correction screen shared the label "Correction reason", making the fields ambiguous for assistive technology. The break and missing-attendance forms now carry distinct labels.
+6. ESLint did not ignore generated Playwright output, so a failing run that produced trace bundles caused thousands of lint errors in vendored JavaScript. `playwright-report/**` and `test-results/**` are now ignored — a pre-existing gap that only surfaced on failure.
+7. The Playwright expectation timeout of 5s was too tight for `next dev` route compilation once Phase 5 enlarged the app, producing cross-suite flakes. It is now 10s; no assertion was weakened.
+
+**Known limitations.** The standard Turbopack build remains blocked only by this execution environment prohibiting its internal CSS helper from binding a local port; the documented Webpack production build reports no application defect. Phase 5 records operational time only and makes no payroll, wage, statutory-overtime, holiday-pay, or legal-compliance determination — "overtime" means time worked beyond the schedule recorded in Bloom Ops. Clocking is browser-based with no geofencing, biometric, kiosk, QR/NFC, or offline capture. Schedules are deliberately not a rota engine: no recurrence, availability, open shifts, swaps, or automatic assignment. Phase 5 e2e fixtures are rebuilt inside the spec because the Phase 1 employee-lifecycle test deletes and restores every employee record, which cascade-deletes attendance rows. Browser coverage is Chromium only.
 
 **Commit SHA:** `TBD`
 

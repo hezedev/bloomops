@@ -4,7 +4,7 @@ Bloom Ops is an internal operations platform for Bloom Living's serviced apartme
 
 ## Current status
 
-Phase 1 — Foundation, Phase 2 — Task Management, Phase 3 — Housekeeping, and Phase 4 — Maintenance are implemented. The repository contains the secure Supabase/Next.js foundation, auditable operational tasks, controlled apartment-cleaning, and maintenance reporting through verified resolution. Phase 5 and later destinations remain honest placeholders.
+Phase 1 — Foundation, Phase 2 — Task Management, Phase 3 — Housekeeping, Phase 4 — Maintenance, and Phase 5 — Time & Attendance are implemented. The repository contains the secure Supabase/Next.js foundation, auditable operational tasks, controlled apartment-cleaning, maintenance reporting through verified resolution, and trustworthy attendance with reasoned corrections and weekly approval. Phase 6 remains an honest placeholder.
 
 The canonical six-phase roadmap, acceptance criteria, and validation record live in [`PROJECT_PLAN.md`](PROJECT_PLAN.md).
 
@@ -51,6 +51,21 @@ The canonical six-phase roadmap, acceptance criteria, and validation record live
 - Manager-only out-of-service decisions with atomic apartment state and safe restoration after the last blocker
 - Housekeeping-context reporting and deterministic cleaning coexistence without granting management access
 - Apartment maintenance history, visible safety notices, generic task activity, and database audit snapshots
+
+## Phase 5 capabilities
+
+- Mobile-first employee console for clock in, break start, break end, and clock out, showing current state, today's schedule, worked and break duration, and recent sessions
+- Clock times taken from trusted database time inside controlled functions; no browser-supplied timestamp is ever accepted for a normal clock action
+- `Europe/Vienna` operational timezone with absolute-instant storage, DST-safe durations, and database-owned local-time conversion
+- Lightweight manager-defined work schedules with unpaid break allowance, overnight support, and database-rejected overlaps
+- Management attendance board covering working now, on break, not clocked in, worked and break duration, late indicators, exceptions, and pending timesheets
+- Deterministic scheduled-versus-actual calculations for late arrival, early departure, overtime and shortfall against schedule, with explicit company-policy grace tolerances
+- Exception detection for missing clock-out, unfinished break, rostered-but-absent, and unscheduled work, surfaced for review rather than silently repaired
+- Reasoned manager corrections and missing-punch recording that preserve original values, actor, and timestamp in an append-only history
+- Weekly `open → submitted → approved` timesheets with return and reasoned reopen, self-review refused and blocking exceptions enforced
+- Weekly and monthly summaries derived from the underlying sessions rather than stored totals
+
+Phase 5 records operational time only. It performs no payroll, wage, statutory overtime, holiday-pay, or legal-compliance calculation. "Overtime" means time worked beyond the schedule recorded in Bloom Ops.
 
 ## Requirements
 
@@ -139,7 +154,7 @@ npm run build -- --webpack
 2. Task Management — complete
 3. Housekeeping — complete
 4. Maintenance — complete
-5. Time & Attendance — not started
+5. Time & Attendance — complete
 6. Management Dashboard & Reporting — not started
 
 ## Repository guidance

@@ -18,7 +18,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Housekeeping", href: "/housekeeping", mark: "H" },
   { label: "Maintenance", href: "/maintenance", mark: "M" },
   { label: "Staff", href: "/staff", mark: "S", managerOnly: true },
-  { label: "Attendance", href: "/planned/attendance", mark: "A", future: true },
+  { label: "Attendance", href: "/attendance", mark: "A" },
   { label: "Settings", href: "/planned/settings", mark: "S", future: true },
 ];
 

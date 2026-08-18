@@ -14,6 +14,7 @@ export default async function PlannedAreaPage({ params }: { params: Promise<{ ar
   if (area === "tasks") redirect("/tasks");
   if (area === "housekeeping") redirect("/housekeeping");
   if (area === "maintenance") redirect("/maintenance");
+  if (area === "attendance") redirect("/attendance");
   const item = AREAS[area];
   if (!item) notFound();
 

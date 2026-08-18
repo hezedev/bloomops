@@ -1,6 +1,9 @@
 import type {
   ApartmentStatus,
   AppRole,
+  AttendanceEventType,
+  AttendanceExceptionCode,
+  TimesheetStatus,
   EmployeeDepartment,
   TaskActivityType,
   TaskPriority,
@@ -156,3 +159,44 @@ export const TASK_ACTIVITY_LABELS: Record<TaskActivityType, string> = {
   comment_added: "Comment added",
   attachment_added: "Image attached",
 };
+
+export const ATTENDANCE_EXCEPTION_LABELS: Record<AttendanceExceptionCode, string> = {
+  missing_clock_out: "Missing clock-out",
+  missing_clock_in: "Missing clock-in",
+  open_break: "Unfinished break",
+  late_arrival: "Late arrival",
+  early_departure: "Early departure",
+  unscheduled_work: "Unscheduled work",
+};
+
+export const ATTENDANCE_EVENT_LABELS: Record<AttendanceEventType, string> = {
+  clocked_in: "Clocked in",
+  break_started: "Break started",
+  break_ended: "Break ended",
+  clocked_out: "Clocked out",
+  session_corrected: "Attendance corrected",
+  break_corrected: "Break corrected",
+  missing_punch_resolved: "Missing punch resolved",
+  timesheet_submitted: "Timesheet submitted",
+  timesheet_approved: "Timesheet approved",
+  timesheet_returned: "Timesheet returned",
+  timesheet_reopened: "Timesheet reopened",
+  schedule_created: "Schedule created",
+  schedule_updated: "Schedule updated",
+  schedule_cancelled: "Schedule cancelled",
+  settings_updated: "Attendance policy updated",
+};
+
+export const TIMESHEET_STATUS_LABELS: Record<TimesheetStatus, string> = {
+  open: "Open",
+  submitted: "Submitted",
+  approved: "Approved",
+  returned: "Returned",
+};
+
+export const ATTENDANCE_STATE_LABELS = {
+  working: "Working now",
+  on_break: "On break",
+  not_clocked_in: "Not clocked in",
+  finished: "Finished",
+} as const;

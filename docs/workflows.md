@@ -4,7 +4,7 @@
 
 This document records canonical operational workflows, their actors, states, transitions, exceptions, and audit requirements. Exact permissions and automation rules will be refined during implementation and validated before a phase is complete.
 
-The Phase 1 foundation, Phase 2 task lifecycle, Phase 3 apartment turnover, and Phase 4 maintenance workflow below are implemented. Attendance remains a roadmap definition and must not be inferred from task categories, apartment statuses, or navigation placeholders.
+The Phase 1 foundation, Phase 2 task lifecycle, Phase 3 apartment turnover, Phase 4 maintenance workflow, and Phase 5 attendance lifecycle below are implemented. Management dashboards and reporting remain a roadmap definition and must not be inferred from task categories, apartment statuses, or navigation placeholders.
 
 ## Phase 1 access lifecycle
 
@@ -137,19 +137,27 @@ Reports, severity/impact changes, assignments, task/apartment state changes, rep
 
 **Core flow:** Clock In → Work → Break → Resume → Clock Out → Timesheet → Manager Approval
 
-### Initial behavior
+### Implemented Phase 5 behavior
 
-1. An employee clocks in through an authorized mobile-first flow.
-2. Break start and end events delimit break time according to future policy.
-3. Clock out ends the working session and contributes to actual-hours calculations.
-4. The system identifies late arrival, early departure, overtime, and missing events relative to scheduled hours and defined rules.
-5. The employee reviews their timesheet.
-6. An authorized manager resolves exceptions, records reasoned corrections, and approves the timesheet.
+1. Management creates a lightweight scheduled working period for an employee: date, local start and end, unpaid break minutes, and notes. Overlapping active periods for one employee are rejected by the database. A local end at or before the local start is treated as overnight work finishing the next day; an end exactly equal to the start is rejected.
+2. An employee clocks in from a mobile-first console. The clock-in moment comes from trusted database time, is refused if a session is already open, and links itself to a matching scheduled period when one is within six hours.
+3. Break start and break end delimit unpaid time inside the open session. A second concurrent break is refused, ending a break with none running is refused, and a break can never belong to another employee or fall outside its session.
+4. Clocking out while a break is running is refused rather than silently closing the break. The employee must end the break first. This is a deliberate design decision so no unattributed time is invented.
+5. Scheduled and actual hours, break time, late arrival, early departure, overtime and shortfall against schedule are derived deterministically from the stored instants. Work with no schedule is reported as unscheduled and is never labelled late, early, or in overtime.
+6. Exceptions are surfaced for management review rather than repaired automatically: a session left open past the configured threshold, an unfinished break, a rostered employee who never clocked in, and unscheduled work.
+7. Management corrects a record through a controlled flow that requires a reason, validates ordering and span, keeps the correction inside the session's recorded breaks, and preserves the original values in the append-only history with actor and timestamp. Missing attendance can be recorded outright as a manager-sourced session. A manager cannot correct their own record unless they are an Owner/Admin.
+8. Timesheets run Monday to Sunday: `open → submitted → approved`, with `submitted → returned → open` and a reasoned management reopen of an approved week. An employee submits only their own week; nobody reviews their own timesheet. Submission and approval are refused while the week still contains an open session or unfinished break, and a correction inside an approved week is refused until the week is reopened.
+
+Grace tolerances for late arrival and early departure are explicit company-policy values held in attendance settings and changeable only by management. They are operational tolerances, not legal thresholds.
+
+### Timezone rule
+
+The operational timezone is `Europe/Vienna`. Moments are stored as absolute instants; business dates and displayed times are derived in that timezone, and durations are computed from the instants so DST transitions yield true elapsed time. Employee clock actions never accept a browser-supplied time. Manager corrections accept a local wall-clock value which the database converts.
 
 ### Future decisions and exceptions
 
-_Define time-zone policy, overnight shifts, rounding, grace periods, breaks, offline behavior, correction windows, and payroll export boundaries._
+Rounding policy, correction windows, offline capture, recurring rota templates, shift exchange, availability, leave and vacation, and any payroll export boundary remain out of scope. Phase 5 makes no legal, statutory, wage, or payroll determination of any kind.
 
 ### Audit requirements
 
-_Preserve original clock events and record every correction and approval with actor, timestamp, reason, and before/after values._
+Clock-in, break start, break end, clock-out, corrections, missing-punch resolution, timesheet submission, approval, return, reopen, schedule creation and cancellation, and policy changes are recorded in the append-only attendance history with actor, timestamp, reason where applicable, and before/after values. Row-level snapshots are additionally retained in the database audit log. No application or trusted role can rewrite or delete attendance history.

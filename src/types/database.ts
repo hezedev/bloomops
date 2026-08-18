@@ -200,6 +200,39 @@ export type HousekeepingJob = {
   updated_at: string;
 };
 
+export type WorkScheduleStatus = "scheduled" | "cancelled";
+
+export type AttendanceSessionStatus = "open" | "on_break" | "closed";
+
+export type AttendanceSource = "employee" | "manager_correction";
+
+export type TimesheetStatus = "open" | "submitted" | "approved" | "returned";
+
+export type AttendanceEventType =
+  | "clocked_in"
+  | "break_started"
+  | "break_ended"
+  | "clocked_out"
+  | "session_corrected"
+  | "break_corrected"
+  | "missing_punch_resolved"
+  | "timesheet_submitted"
+  | "timesheet_approved"
+  | "timesheet_returned"
+  | "timesheet_reopened"
+  | "schedule_created"
+  | "schedule_updated"
+  | "schedule_cancelled"
+  | "settings_updated";
+
+export type AttendanceExceptionCode =
+  | "missing_clock_out"
+  | "missing_clock_in"
+  | "open_break"
+  | "late_arrival"
+  | "early_departure"
+  | "unscheduled_work";
+
 export type MaintenanceIssue = {
   id: string;
   task_id: string;
@@ -221,6 +254,81 @@ export type MaintenanceIssue = {
   closed_at: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type AttendanceSettings = {
+  id: boolean;
+  timezone: string;
+  late_grace_minutes: number;
+  early_departure_grace_minutes: number;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkSchedule = {
+  id: string;
+  employee_id: string;
+  work_date: string;
+  starts_at: string;
+  ends_at: string;
+  unpaid_break_minutes: number;
+  notes: string | null;
+  status: WorkScheduleStatus;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AttendanceSession = {
+  id: string;
+  employee_id: string;
+  work_date: string;
+  clocked_in_at: string;
+  clocked_out_at: string | null;
+  status: AttendanceSessionStatus;
+  source: AttendanceSource;
+  schedule_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AttendanceBreak = {
+  id: string;
+  session_id: string;
+  started_at: string;
+  ended_at: string | null;
+  source: AttendanceSource;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Timesheet = {
+  id: string;
+  employee_id: string;
+  period_start: string;
+  period_end: string;
+  status: TimesheetStatus;
+  submitted_by: string | null;
+  submitted_at: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AttendanceEvent = {
+  id: number;
+  employee_id: string;
+  session_id: string | null;
+  timesheet_id: string | null;
+  event_type: AttendanceEventType;
+  actor_user_id: string | null;
+  reason: string | null;
+  old_data: Json | null;
+  new_data: Json | null;
+  occurred_at: string;
 };
 
 export type TaskActivity = {
@@ -259,6 +367,41 @@ export type Database = {
         Omit<Employee, "id" | "created_at" | "updated_at"> &
           Partial<Pick<Employee, "id" | "created_at" | "updated_at">>,
         Partial<Omit<Employee, "id" | "created_at" | "updated_at">>
+      >;
+      work_schedules: TableDefinition<
+        WorkSchedule,
+        Omit<WorkSchedule, "id" | "created_at" | "updated_at"> &
+          Partial<Pick<WorkSchedule, "id" | "created_at" | "updated_at">>,
+        Partial<Omit<WorkSchedule, "id" | "created_at" | "updated_at">>
+      >;
+      attendance_sessions: TableDefinition<
+        AttendanceSession,
+        Omit<AttendanceSession, "id" | "created_at" | "updated_at"> &
+          Partial<Pick<AttendanceSession, "id" | "created_at" | "updated_at">>,
+        Partial<Omit<AttendanceSession, "id" | "created_at" | "updated_at">>
+      >;
+      attendance_breaks: TableDefinition<
+        AttendanceBreak,
+        Omit<AttendanceBreak, "id" | "created_at" | "updated_at"> &
+          Partial<Pick<AttendanceBreak, "id" | "created_at" | "updated_at">>,
+        Partial<Omit<AttendanceBreak, "id" | "created_at" | "updated_at">>
+      >;
+      timesheets: TableDefinition<
+        Timesheet,
+        Omit<Timesheet, "id" | "created_at" | "updated_at"> &
+          Partial<Pick<Timesheet, "id" | "created_at" | "updated_at">>,
+        Partial<Omit<Timesheet, "id" | "created_at" | "updated_at">>
+      >;
+      attendance_settings: TableDefinition<
+        AttendanceSettings,
+        Partial<AttendanceSettings>,
+        Partial<Omit<AttendanceSettings, "id">>
+      >;
+      attendance_events: TableDefinition<
+        AttendanceEvent,
+        Omit<AttendanceEvent, "id" | "occurred_at"> &
+          Partial<Pick<AttendanceEvent, "id" | "occurred_at">>,
+        never
       >;
       audit_log: TableDefinition<
         {
@@ -320,6 +463,66 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      attendance_clock_in: { Args: Record<string, never>; Returns: string };
+      attendance_start_break: { Args: Record<string, never>; Returns: string };
+      attendance_end_break: { Args: Record<string, never>; Returns: undefined };
+      attendance_clock_out: { Args: Record<string, never>; Returns: undefined };
+      create_work_schedule: {
+        Args: {
+          target_employee_id: string;
+          target_date: string;
+          start_local: string;
+          end_local: string;
+          break_minutes?: number;
+          schedule_notes?: string | null;
+        };
+        Returns: string;
+      };
+      cancel_work_schedule: {
+        Args: { target_schedule_id: string; cancel_reason?: string | null };
+        Returns: undefined;
+      };
+      correct_attendance_session: {
+        Args: {
+          target_session_id: string;
+          new_clocked_in_local: string;
+          new_clocked_out_local: string | null;
+          correction_reason: string;
+        };
+        Returns: undefined;
+      };
+      correct_attendance_break: {
+        Args: {
+          target_break_id: string;
+          new_started_local: string;
+          new_ended_local: string;
+          correction_reason: string;
+        };
+        Returns: undefined;
+      };
+      create_corrected_attendance_session: {
+        Args: {
+          target_employee_id: string;
+          new_clocked_in_local: string;
+          new_clocked_out_local: string;
+          correction_reason: string;
+        };
+        Returns: string;
+      };
+      submit_timesheet: { Args: { target_period: string }; Returns: string };
+      review_timesheet: {
+        Args: {
+          target_employee_id: string;
+          target_period: string;
+          review_action: "approve" | "return" | "reopen";
+          note?: string | null;
+        };
+        Returns: undefined;
+      };
+      update_attendance_settings: {
+        Args: { late_minutes: number; early_minutes: number };
+        Returns: undefined;
+      };
       create_task_with_checklist: {
         Args: {
           task_title: string;

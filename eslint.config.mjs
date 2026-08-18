@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated Playwright output, including trace viewer bundles written on failure.
+    "playwright-report/**",
+    "test-results/**",
   ]),
 ]);
 
