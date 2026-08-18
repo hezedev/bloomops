@@ -11,6 +11,7 @@ const MESSAGES: Record<string, string> = {
   cancelled: "Task cancelled.",
   archived: "Task archived from active lists.",
   restored: "Task restored to active lists.",
+  reported: "Maintenance issue reported successfully.",
 };
 
 export function SavedBanner({ value }: { value?: string }) {

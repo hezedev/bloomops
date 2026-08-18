@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { requireActiveUser, requireManager } from "@/lib/auth/dal";
 import { canManageOperations } from "@/lib/domain/authorization";
-import { HOUSEKEEPING_PHOTO_CONTEXTS } from "@/lib/domain/constants";
+import { HOUSEKEEPING_PHOTO_CONTEXTS, MAINTENANCE_PHOTO_CONTEXTS } from "@/lib/domain/constants";
 import { canTransitionTask } from "@/lib/domain/task-lifecycle";
 import {
   checklistItemSchema,
@@ -15,7 +15,7 @@ import {
   taskSchema,
 } from "@/lib/domain/validation";
 import { createClient } from "@/lib/supabase/server";
-import type { HousekeepingPhotoContext, TaskStatus } from "@/types/database";
+import type { HousekeepingPhotoContext, MaintenancePhotoContext, TaskStatus } from "@/types/database";
 
 const idSchema = z.string().uuid();
 const imageTypes = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -48,6 +48,8 @@ function revalidateTask(id: string) {
   revalidatePath("/tasks");
   revalidatePath(`/tasks/${id}`);
   revalidatePath("/overview");
+  revalidatePath("/maintenance");
+  revalidatePath(`/maintenance/${id}`);
 }
 
 function taskErrorMessage(message?: string): string {
@@ -212,6 +214,10 @@ export async function uploadTaskAttachmentAction(
   const housekeepingContext = HOUSEKEEPING_PHOTO_CONTEXTS.includes(rawContext as HousekeepingPhotoContext)
     ? rawContext as HousekeepingPhotoContext
     : null;
+  const rawMaintenanceContext = String(formData.get("maintenance_context") ?? "");
+  const maintenanceContext = MAINTENANCE_PHOTO_CONTEXTS.includes(rawMaintenanceContext as MaintenancePhotoContext)
+    ? rawMaintenanceContext as MaintenancePhotoContext
+    : null;
   const path = `${taskId}/${user.id}/${crypto.randomUUID()}-${safeName}`;
   const supabase = await createClient();
   const { error: uploadError } = await supabase.storage.from("task-attachments").upload(path, file, { contentType: file.type, upsert: false });
@@ -225,6 +231,7 @@ export async function uploadTaskAttachmentAction(
     mime_type: file.type as (typeof imageTypes)[number],
     size_bytes: file.size,
     housekeeping_context: housekeepingContext,
+    maintenance_context: maintenanceContext,
   });
   if (metadataError) {
     await supabase.storage.from("task-attachments").remove([path]);

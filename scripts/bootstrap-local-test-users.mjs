@@ -23,6 +23,62 @@ const HOUSEKEEPING_SCENARIOS = [
   { taskId: "60000000-0000-4000-8000-000000000005", jobId: "61000000-0000-4000-8000-000000000005", apartmentId: "10000000-0000-4000-8000-000000000007", type: "checkout", templateId: "30000000-0000-4000-8000-000000000001", templateName: "Checkout turnover", status: "rejected", apartmentStatus: "cleaning_required", assigned: true },
 ];
 
+const MAINTENANCE_SCENARIOS = [
+  { taskId: "70000000-0000-4000-8000-000000000001", issueId: "71000000-0000-4000-8000-000000000001", title: "Loose wardrobe handle", location: "Third-floor linen store", category: "furniture", severity: "minor", impact: "none", priority: "low", status: "completed", assigned: true, resolution: "Handle fasteners tightened and operation verified." },
+  { taskId: "70000000-0000-4000-8000-000000000002", issueId: "71000000-0000-4000-8000-000000000002", title: "Lobby lamp flickering", location: "Main lobby reading corner", category: "electrical", severity: "moderate", impact: "none", priority: "normal", status: "todo", assigned: false },
+  { taskId: "70000000-0000-4000-8000-000000000003", issueId: "71000000-0000-4000-8000-000000000003", title: "Laundry dryer noise", location: "Staff laundry room", category: "appliance", severity: "moderate", impact: "degraded", priority: "normal", status: "todo", assigned: true },
+  { taskId: "70000000-0000-4000-8000-000000000004", issueId: "71000000-0000-4000-8000-000000000004", title: "Electrical burning smell", location: "Basement distribution corridor", category: "safety", severity: "critical", impact: "degraded", priority: "urgent", status: "in_progress", assigned: true, diagnostic: "Circuit isolated pending thermal inspection." },
+  { taskId: "70000000-0000-4000-8000-000000000005", issueId: "71000000-0000-4000-8000-000000000005", title: "Bathroom supply-line leak", apartmentId: "10000000-0000-4000-8000-000000000004", category: "plumbing", severity: "major", impact: "out_of_service", priority: "urgent", status: "in_progress", assigned: true, diagnostic: "Supply valve has failed; water isolated." },
+  { taskId: "70000000-0000-4000-8000-000000000006", issueId: "71000000-0000-4000-8000-000000000006", title: "Replace pantry outlet", location: "Staff pantry", category: "electrical", severity: "major", impact: "degraded", priority: "high", status: "review", assigned: true, resolution: "Damaged outlet replaced and load tested." },
+  { taskId: "70000000-0000-4000-8000-000000000007", issueId: "71000000-0000-4000-8000-000000000007", title: "Repair courtyard gate latch", location: "Courtyard access gate", category: "access_lock", severity: "major", impact: "degraded", priority: "high", status: "rejected", assigned: true, resolution: "Latch aligned and closing force adjusted." },
+];
+
+async function bootstrapMaintenanceScenarios(admin, managerId, maintenanceId) {
+  for (const [index, scenario] of MAINTENANCE_SCENARIOS.entries()) {
+    const { data: existing, error: existingError } = await admin.from("tasks").select("id").eq("id", scenario.taskId).maybeSingle();
+    if (existingError) throw existingError;
+    if (existing) continue;
+    const taskError = (await admin.from("tasks").insert({
+      id: scenario.taskId, title: scenario.title, instructions: "Representative local maintenance scenario.",
+      apartment_id: scenario.apartmentId ?? null, task_type: "Maintenance", priority: scenario.priority,
+      created_by: managerId, assigned_employee_id: scenario.assigned ? maintenanceId : null,
+      due_at: new Date(Date.now() + (index + 1) * 2 * 60 * 60 * 1000).toISOString(),
+    })).error;
+    if (taskError) throw taskError;
+    const issueError = (await admin.from("maintenance_issues").insert({
+      id: scenario.issueId, task_id: scenario.taskId, apartment_id: scenario.apartmentId ?? null,
+      location_description: scenario.location ?? null, category: scenario.category, severity: scenario.severity,
+      reported_by: managerId, operational_impact: scenario.impact,
+      restoration_status: scenario.impact === "out_of_service" ? "vacant" : null,
+      diagnostic_notes: scenario.diagnostic ?? null, work_performed: scenario.resolution ? "Representative repair work completed." : null,
+      resolution_summary: scenario.resolution ?? null,
+    })).error;
+    if (issueError) throw issueError;
+    if (scenario.status !== "todo") {
+      let transitionError = (await admin.from("tasks").update({ status: "in_progress" }).eq("id", scenario.taskId)).error;
+      if (transitionError) throw transitionError;
+      if (["review", "rejected", "completed"].includes(scenario.status)) {
+        transitionError = (await admin.from("tasks").update({ status: "review" }).eq("id", scenario.taskId)).error;
+        if (transitionError) throw transitionError;
+      }
+      if (scenario.status === "rejected" || scenario.status === "completed") {
+        transitionError = (await admin.from("tasks").update({ status: scenario.status }).eq("id", scenario.taskId)).error;
+        if (transitionError) throw transitionError;
+      }
+      if (scenario.status === "rejected") {
+        const commentError = (await admin.from("task_comments").insert({ task_id: scenario.taskId, author_user_id: managerId, body: "Gate still catches under load; reinforce the latch plate and retest." })).error;
+        if (commentError) throw commentError;
+      }
+    }
+    if (scenario.status === "completed") {
+      const metadataError = (await admin.from("maintenance_issues").update({ verified_by: managerId, verified_at: new Date().toISOString(), closed_at: new Date().toISOString() }).eq("id", scenario.issueId)).error;
+      if (metadataError) throw metadataError;
+    }
+  }
+  const apartmentError = (await admin.from("apartments").update({ status: "maintenance" }).eq("id", "10000000-0000-4000-8000-000000000004")).error;
+  if (apartmentError) throw apartmentError;
+}
+
 async function bootstrapHousekeepingScenarios(admin, managerId, cleanerId) {
   for (const [scenarioIndex, scenario] of HOUSEKEEPING_SCENARIOS.entries()) {
     const { data: existing, error: existingError } = await admin.from("tasks").select("id").eq("id", scenario.taskId).maybeSingle();
@@ -105,6 +161,7 @@ export async function bootstrapLocalTestUsers({ password = getTestPassword() } =
   const results = [];
   let managerId;
   let cleanerId;
+  let maintenanceId;
 
   for (const definition of LOCAL_TEST_USERS) {
     let user = existingData.users.find((candidate) => candidate.email === definition.email);
@@ -159,6 +216,11 @@ export async function bootstrapLocalTestUsers({ password = getTestPassword() } =
         if (cleanerError) throw cleanerError;
         cleanerId = cleaner.id;
       }
+      if (definition.role === "maintenance") {
+        const { data: worker, error: workerError } = await admin.from("employees").select("id").eq("email", definition.employeeEmail).single();
+        if (workerError) throw workerError;
+        maintenanceId = worker.id;
+      }
     }
 
     if (definition.role === "manager") managerId = user.id;
@@ -170,8 +232,9 @@ export async function bootstrapLocalTestUsers({ password = getTestPassword() } =
     });
   }
 
-  if (!managerId || !cleanerId) throw new Error("Local housekeeping fixtures require the manager and cleaner test identities.");
+  if (!managerId || !cleanerId || !maintenanceId) throw new Error("Local workflow fixtures require manager, cleaner, and maintenance test identities.");
   await bootstrapHousekeepingScenarios(admin, managerId, cleanerId);
+  await bootstrapMaintenanceScenarios(admin, managerId, maintenanceId);
 
   return results;
 }

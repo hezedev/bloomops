@@ -180,6 +180,18 @@ a.table-row:hover { background: #f8faf8; }
 .status-occupied { background: #e7eef3; color: #466c7d; }
 .status-cleaning_required, .status-cleaning, .status-inspection { background: #f8eedc; color: #95621e; }
 .status-maintenance { background: #f6e7e5; color: #97473f; }
+
+.severity-minor { border-color: #c9d8cf; color: #4c6657; }
+.severity-moderate { border-color: #d8c89c; color: #735f24; }
+.severity-major { border-color: #e3ad82; color: #8b4c1f; }
+.severity-critical { border-color: #d5928c; color: #963f37; }
+
+.maintenance-card { border-left-width: 4px; }
+.maintenance-notes { display: grid; gap: 1rem; }
+.maintenance-notes > div { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.maintenance-notes > div:last-child { padding-bottom: 0; border-bottom: 0; }
+.maintenance-notes strong { display: block; margin-bottom: .35rem; }
+.maintenance-notes p { margin: 0; color: var(--muted); white-space: pre-wrap; }
 .status-vacant { background: #eef0f5; color: #596579; }
 .active-pill.is-active { background: #e6f2e9; color: #39704f; }
 .active-pill.is-inactive { background: #f0f1f0; color: #777f7b; }
@@ -222,6 +234,7 @@ a.table-row:hover { background: #f8faf8; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 .task-mini-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+.task-mini-metrics.maintenance-metrics { grid-template-columns: repeat(5, 1fr); }
 .task-mini-metrics a { display: flex; align-items: baseline; gap: 9px; border: 1px solid var(--line); border-radius: 11px; background: white; padding: 15px 17px; }
 .task-mini-metrics strong { font: 400 25px Georgia, serif; }
 .task-mini-metrics span { color: var(--muted); font-size: 11px; }
@@ -415,6 +428,7 @@ a.table-row:hover { background: #f8faf8; }
   .checklist-add { grid-template-columns: 1fr; }
   .attachment-list > div { align-items: flex-start; flex-wrap: wrap; }
   .task-mini-metrics { grid-template-columns: repeat(2, 1fr); }
+  .task-mini-metrics.maintenance-metrics { grid-template-columns: repeat(2, 1fr); }
   .housekeeping-card-grid { grid-template-columns: 1fr; }
   .inline-assignment { grid-template-columns: 1fr; }
   .inline-assignment .button { width: 100%; }

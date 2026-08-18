@@ -164,7 +164,7 @@ Final clean validation passed all four migrations and seed data, two consecutive
 
 ## Phase 4 — Maintenance
 
-**Status:** NOT STARTED
+**Status:** COMPLETE
 
 **Goal:** Manage maintenance issues from reporting through verified resolution while protecting apartment availability and repair history.
 
@@ -186,17 +186,36 @@ Final clean validation passed all four migrations and seed data, two consecutive
 
 ### Validation checklist
 
-- [ ] Test the standard lifecycle plus reopening and invalid paths.
-- [ ] Verify reporting, photos, priority, assignment, notes, completion, verification, and history.
-- [ ] Verify Maintenance/out-of-service apartment behavior and restoration safeguards.
-- [ ] Test reporter, manager, maintenance employee, and unauthorized-user access scenarios.
-- [ ] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
-- [ ] Test representative mobile and desktop layouts and state feedback.
-- [ ] Run `git diff --check`.
+- [x] Test the standard lifecycle plus reopening and invalid paths.
+- [x] Verify reporting, photos, priority, assignment, notes, completion, verification, and history.
+- [x] Verify Maintenance/out-of-service apartment behavior and restoration safeguards.
+- [x] Test reporter, manager, maintenance employee, and unauthorized-user access scenarios.
+- [x] Run lint, type checks, automated tests, production build, migration validation, and RLS/security tests.
+- [x] Test representative mobile and desktop layouts and state feedback.
+- [x] Run `git diff --check`.
 
 ### Completion notes
 
-_To be completed after validation._
+Final clean validation passed a full local closure run:
+
+- Clean `supabase db reset` applied all five migrations plus seed data without error, rerun after the migration fixes below.
+- Two consecutive `bootstrap:test-users` runs produced identical output across all five fake local accounts, confirming idempotency.
+- Supabase schema lint: **no schema errors found** (0 warnings), after fixing two genuine defects rather than suppressing them.
+- pgTAP/RLS: **127/127 passed** across 4 files (13 Phase 1 + 42 Phase 2 + 37 Phase 3 + 35 Phase 4).
+- Domain unit tests: **22/22 passed** across 5 files.
+- Playwright Chromium regression: **24/24 passed** (9 Phase 1 + 5 Phase 2 + 5 Phase 3 + 5 Phase 4).
+- ESLint, TypeScript, the Webpack production build, and `git diff --check` all passed.
+- Secret scan found no key material, no tracked `.env.local`, and no `service_role` reference in client bundles; the later-phase boundary scan confirmed Attendance remains an honest placeholder with no Phase 5+ tables or code.
+
+Layout review at 1440px (manager maintenance desktop), 390px (assigned worker mobile), and 390px (Housekeeping maintenance report mobile) found no horizontal overflow, clipped controls, or unusable navigation or forms. The mobile fixed header and bottom navigation are correctly reserved by `.app-frame { padding: 64px 0 74px; }`, so the fixed bars visible mid-page in full-page screenshots are a capture artifact rather than clipping.
+
+Defects found and fixed during closure:
+
+1. `maintenance_restoration_status` returned bare untyped literals from a function declared `returns public.apartment_status`, producing four schema-lint warnings. The four `RETURN` statements now cast explicitly to `public.apartment_status`.
+2. `create_maintenance_issue` declared `issue_id` and populated it with `returning id into issue_id`, but never read it. The variable and its `returning` clause were removed; the function still returns `created_task_id`.
+3. `/planned/maintenance` still rendered "Maintenance is planned, not simulated" after Phase 4 shipped, contradicting the live `/maintenance` navigation entry. It now redirects to `/maintenance`, matching the Phase 2 `tasks` precedent, and a Playwright assertion covers the redirect.
+
+Known limitations: the standard Turbopack build remains blocked only by this execution environment prohibiting its internal CSS helper from binding a local port; the documented Webpack production build reports no application defect. The `/planned/housekeeping` placeholder carries the same stale-claim defect as item 3 above, but it belongs to Phase 3 and was left untouched to avoid broadening Phase 4 scope.
 
 **Commit SHA:** `TBD`
 

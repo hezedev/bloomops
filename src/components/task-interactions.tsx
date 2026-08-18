@@ -9,7 +9,7 @@ import {
 } from "@/app/(protected)/tasks/actions";
 import { SubmitButton } from "@/components/submit-button";
 import { INITIAL_FORM_STATE } from "@/lib/domain/validation";
-import { HOUSEKEEPING_PHOTO_CONTEXTS, HOUSEKEEPING_PHOTO_CONTEXT_LABELS } from "@/lib/domain/constants";
+import { HOUSEKEEPING_PHOTO_CONTEXTS, HOUSEKEEPING_PHOTO_CONTEXT_LABELS, MAINTENANCE_PHOTO_CONTEXTS, MAINTENANCE_PHOTO_CONTEXT_LABELS } from "@/lib/domain/constants";
 
 export function CommentForm({ taskId }: { taskId: string }) {
   const action = addTaskCommentAction.bind(null, taskId);
@@ -26,12 +26,13 @@ export function CommentForm({ taskId }: { taskId: string }) {
   );
 }
 
-export function AttachmentForm({ taskId, housekeeping = false }: { taskId: string; housekeeping?: boolean }) {
+export function AttachmentForm({ taskId, housekeeping = false, maintenance = false, maintenanceReporter = false }: { taskId: string; housekeeping?: boolean; maintenance?: boolean; maintenanceReporter?: boolean }) {
   const action = uploadTaskAttachmentAction.bind(null, taskId);
   const [state, formAction] = useActionState(action, INITIAL_FORM_STATE);
   return (
     <form className="compact-form" action={formAction}>
       {housekeeping && <div className="field-group"><label htmlFor="housekeeping-photo-context">Photo context</label><select id="housekeeping-photo-context" name="housekeeping_context" defaultValue="general">{HOUSEKEEPING_PHOTO_CONTEXTS.map((context) => <option key={context} value={context}>{HOUSEKEEPING_PHOTO_CONTEXT_LABELS[context]}</option>)}</select></div>}
+      {maintenance && <div className="field-group"><label htmlFor="maintenance-photo-context">Photo context</label><select id="maintenance-photo-context" name="maintenance_context" defaultValue="reported_problem">{MAINTENANCE_PHOTO_CONTEXTS.filter((context) => !maintenanceReporter || ["reported_problem", "damage", "other"].includes(context)).map((context) => <option key={context} value={context}>{MAINTENANCE_PHOTO_CONTEXT_LABELS[context]}</option>)}</select></div>}
       <div className="field-group">
         <label htmlFor="task-attachment">Attach an image <span>JPEG, PNG, or WebP · max 5 MB</span></label>
         <input id="task-attachment" name="attachment" type="file" accept="image/jpeg,image/png,image/webp" required />

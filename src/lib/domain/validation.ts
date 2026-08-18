@@ -5,6 +5,9 @@ import {
   EMPLOYEE_DEPARTMENTS,
   TASK_PRIORITIES,
   CLEANING_TYPES,
+  MAINTENANCE_CATEGORIES,
+  MAINTENANCE_IMPACTS,
+  MAINTENANCE_SEVERITIES,
 } from "@/lib/domain/constants";
 
 const optionalText = (maximum: number) =>
@@ -94,10 +97,42 @@ export const housekeepingJobSchema = z.object({
   requires_final_photo: z.boolean(),
 });
 
+export const maintenanceIssueSchema = z.object({
+  title: z.string().trim().min(1, "Issue title is required.").max(160),
+  description: z.string().trim().min(1, "Describe the reported problem.").max(5000),
+  apartment_id: optionalUuid,
+  location_description: optionalText(240),
+  category: z.enum(MAINTENANCE_CATEGORIES),
+  severity: z.enum(MAINTENANCE_SEVERITIES),
+  operational_impact: z.enum(MAINTENANCE_IMPACTS),
+  priority: z.enum(TASK_PRIORITIES),
+  assigned_employee_id: optionalUuid,
+  due_at: optionalDateTime,
+  source_housekeeping_job_id: optionalUuid,
+}).superRefine((value, context) => {
+  if (!value.apartment_id && !value.location_description) {
+    context.addIssue({ code: "custom", path: ["location_description"], message: "Choose an apartment or describe the internal location." });
+  }
+  if (value.severity === "critical" && !["high", "urgent"].includes(value.priority)) {
+    context.addIssue({ code: "custom", path: ["priority"], message: "Critical issues require high or urgent priority." });
+  }
+  if (value.operational_impact === "out_of_service" && !value.apartment_id) {
+    context.addIssue({ code: "custom", path: ["operational_impact"], message: "Out-of-service impact requires an apartment." });
+  }
+});
+
+export const maintenanceWorkSchema = z.object({
+  diagnostic_notes: optionalText(5000),
+  work_performed: optionalText(5000),
+  parts_notes: optionalText(3000),
+  resolution_summary: optionalText(3000),
+});
+
 export type ApartmentInput = z.infer<typeof apartmentSchema>;
 export type EmployeeInput = z.infer<typeof employeeSchema>;
 export type TaskInput = z.infer<typeof taskSchema>;
 export type HousekeepingJobInput = z.infer<typeof housekeepingJobSchema>;
+export type MaintenanceIssueInput = z.infer<typeof maintenanceIssueSchema>;
 
 export type FormState = {
   message: string;

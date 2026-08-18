@@ -7,7 +7,37 @@ import type {
   TaskStatus,
   CleaningType,
   HousekeepingPhotoContext,
+  MaintenanceCategory,
+  MaintenanceImpact,
+  MaintenancePhotoContext,
+  MaintenanceSeverity,
 } from "@/types/database";
+
+export const MAINTENANCE_CATEGORIES: readonly MaintenanceCategory[] = [
+  "plumbing", "electrical", "heating_cooling", "appliance", "furniture", "access_lock",
+  "internet_wifi", "structural", "bathroom", "kitchen", "safety", "general", "other",
+];
+export const MAINTENANCE_CATEGORY_LABELS: Record<MaintenanceCategory, string> = {
+  plumbing: "Plumbing", electrical: "Electrical", heating_cooling: "Heating / cooling",
+  appliance: "Appliance", furniture: "Furniture", access_lock: "Access / lock",
+  internet_wifi: "Internet / Wi-Fi", structural: "Structural", bathroom: "Bathroom",
+  kitchen: "Kitchen", safety: "Safety", general: "General", other: "Other",
+};
+export const MAINTENANCE_SEVERITIES: readonly MaintenanceSeverity[] = ["minor", "moderate", "major", "critical"];
+export const MAINTENANCE_SEVERITY_LABELS: Record<MaintenanceSeverity, string> = {
+  minor: "Minor", moderate: "Moderate", major: "Major", critical: "Critical",
+};
+export const MAINTENANCE_IMPACTS: readonly MaintenanceImpact[] = ["none", "degraded", "out_of_service"];
+export const MAINTENANCE_IMPACT_LABELS: Record<MaintenanceImpact, string> = {
+  none: "No operational impact", degraded: "Degraded", out_of_service: "Out of service",
+};
+export const MAINTENANCE_PHOTO_CONTEXTS: readonly MaintenancePhotoContext[] = [
+  "reported_problem", "diagnostic", "during_repair", "repaired_condition", "damage", "other",
+];
+export const MAINTENANCE_PHOTO_CONTEXT_LABELS: Record<MaintenancePhotoContext, string> = {
+  reported_problem: "Reported problem", diagnostic: "Diagnostic", during_repair: "During repair",
+  repaired_condition: "Repaired condition", damage: "Damage", other: "Other",
+};
 
 export const APP_ROLES: readonly AppRole[] = [
   "owner_admin",

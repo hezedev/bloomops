@@ -4,7 +4,7 @@
 
 This document records canonical operational workflows, their actors, states, transitions, exceptions, and audit requirements. Exact permissions and automation rules will be refined during implementation and validated before a phase is complete.
 
-The Phase 1 foundation, Phase 2 task lifecycle, and Phase 3 apartment turnover workflow below are implemented. Maintenance and attendance remain roadmap definitions and must not be inferred from task categories, apartment statuses, or navigation placeholders.
+The Phase 1 foundation, Phase 2 task lifecycle, Phase 3 apartment turnover, and Phase 4 maintenance workflow below are implemented. Attendance remains a roadmap definition and must not be inferred from task categories, apartment statuses, or navigation placeholders.
 
 ## Phase 1 access lifecycle
 
@@ -63,7 +63,7 @@ Required checklist steps and configured final-condition evidence gate inspection
 
 ### Future decisions and exceptions
 
-Reservation/checkout triggers, external notifications, concurrent maintenance coordination, and exceptional manual-override policy remain out of scope.
+Reservation/checkout triggers, external notifications, and exceptional manual-override policy remain out of scope. Phase 4 defines concurrent maintenance coordination.
 
 ### Audit requirements
 
@@ -110,24 +110,26 @@ Creation, assignment/reassignment, lifecycle transitions, checklist completion, 
 
 **Primary actors:** Reporter, Manager, Maintenance employee, and verifier/authorized manager.
 
-**Core flow:** Reported → Assigned → In Progress → Completed → Verified → Closed
+**Core flow:** Reported/To Do → Assigned → In Progress → Review → Verified/Completed → Closed
 
-### Initial behavior
+### Implemented Phase 4 behavior
 
-1. An authorized user reports an issue with apartment/location, description, severity/priority, and optional photos.
-2. A manager assesses and assigns it; qualifying issues place the apartment in `Maintenance` or out of service.
-3. The assignee starts work and records repair notes and permitted evidence.
-4. Completion submits the repair for verification.
-5. An authorized verifier accepts and closes the issue or reopens it with a reason.
-6. Apartment availability is restored only when defined safety and verification conditions are met.
+1. Management, Maintenance, or Housekeeping reports an issue with apartment or internal location, category, severity, description, priority, and optional evidence. Employee reports begin unassigned with no out-of-service declaration.
+2. Management triages severity, task priority, operational impact, due time, and an active Maintenance assignee. Only management may place an apartment out of service; that atomically sets it to `maintenance`.
+3. The assigned worker starts or resumes work, records diagnosis, work performed, parts/materials, comments, and categorized private evidence.
+4. A nonempty repair resolution summary gates review. Critical or out-of-service repairs also require repaired-condition evidence.
+5. Management verifies and closes the repair, rejects it with an actionable rework reason, or cancels it. The worker cannot self-verify or set apartment readiness.
+6. A closed blocker restores the apartment only if no other active blocker remains. Restoration respects active housekeeping state and otherwise uses the preserved pre-maintenance state; ambiguous maintenance state falls back to `cleaning_required`, never an assumed `ready` state.
+
+Category includes plumbing, electrical, heating/cooling, appliance, furniture, access/lock, internet/Wi-Fi, structural, bathroom, kitchen, safety, general, and other. Severity (`minor` through `critical`) describes seriousness separately from scheduling priority. Operational impact is none, degraded, or out of service.
 
 ### Future decisions and exceptions
 
-_Define emergency escalation, vendor work, parts dependencies, cancellation, apartment restoration, and notifications._
+Vendor work, parts dependencies, external notifications, emergency-service integration, and formal legal/safety automation remain out of scope. Safety reports receive a prominent operational notice but do not replace professional assessment or the property’s emergency procedures.
 
 ### Audit requirements
 
-_Record reports, severity, assignments, state and apartment-status changes, repair notes, evidence, verification, reopening, actors, and timestamps._
+Reports, severity/impact changes, assignments, task/apartment state changes, repair notes, evidence, rejection reasons, verification, actors, and timestamps are retained through task activity and database audit snapshots.
 
 ## Attendance lifecycle
 

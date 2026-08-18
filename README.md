@@ -4,7 +4,7 @@ Bloom Ops is an internal operations platform for Bloom Living's serviced apartme
 
 ## Current status
 
-Phase 1 — Foundation, Phase 2 — Task Management, and Phase 3 — Housekeeping are implemented. The repository contains the secure Supabase/Next.js foundation, auditable operational tasks, and a controlled apartment-cleaning workflow from cleaning required through inspection and readiness. Phase 4 and later destinations remain honest placeholders.
+Phase 1 — Foundation, Phase 2 — Task Management, Phase 3 — Housekeeping, and Phase 4 — Maintenance are implemented. The repository contains the secure Supabase/Next.js foundation, auditable operational tasks, controlled apartment-cleaning, and maintenance reporting through verified resolution. Phase 5 and later destinations remain honest placeholders.
 
 The canonical six-phase roadmap, acceptance criteria, and validation record live in [`PROJECT_PLAN.md`](PROJECT_PLAN.md).
 
@@ -41,6 +41,16 @@ The canonical six-phase roadmap, acceptance criteria, and validation record live
 - Private categorized cleaning photos with a configurable final-condition evidence gate
 - Manager inspection approval or actionable rejection, cleaner rework/resubmission, and cancellation restoration rules
 - Apartment housekeeping summary plus retained task activity, comments, checklist history, photos, and inspection actor/time
+
+## Phase 4 capabilities
+
+- Maintenance reporting by management, Maintenance, and Housekeeping, with apartment or internal-location context
+- Dedicated management triage queue, severity/impact filters, worker workload, and focused mobile assigned-work view
+- Task-linked category, severity, reporter/time, impact, diagnosis, repair, resolution, and verification metadata
+- Maintenance-only assignment, controlled repair/review/rework/verification transitions, and categorized private evidence
+- Manager-only out-of-service decisions with atomic apartment state and safe restoration after the last blocker
+- Housekeeping-context reporting and deterministic cleaning coexistence without granting management access
+- Apartment maintenance history, visible safety notices, generic task activity, and database audit snapshots
 
 ## Requirements
 
@@ -95,7 +105,7 @@ With the local Supabase stack running, supply an uncommitted local password of a
 BLOOM_OPS_TEST_PASSWORD='choose-a-local-only-password' npm run bootstrap:test-users
 ```
 
-The script discovers the local API and service-role key from `supabase status`, refuses non-loopback Supabase URLs, and never sends the service-role key to Next.js or browser code. It is idempotent and creates Owner/Admin, Manager, Housekeeping, Maintenance, and inactive profiles; the restricted users are linked to their seeded employee records. It also creates deterministic local housekeeping examples for unassigned, in-progress, inspection, rework, and recently ready states.
+The script discovers the local API and service-role key from `supabase status`, refuses non-loopback Supabase URLs, and never sends the service-role key to Next.js or browser code. It is idempotent and creates Owner/Admin, Manager, Housekeeping, Maintenance, and inactive profiles; the restricted users are linked to their seeded employee records. It also creates deterministic local housekeeping and maintenance examples, including unassigned, assigned, critical, blocking, in-progress, review, rework, and completed states.
 
 Run the complete browser acceptance suite against a temporary local app on port 3100:
 
@@ -128,7 +138,7 @@ npm run build -- --webpack
 1. Foundation — complete
 2. Task Management — complete
 3. Housekeeping — complete
-4. Maintenance — not started
+4. Maintenance — complete
 5. Time & Attendance — not started
 6. Management Dashboard & Reporting — not started
 

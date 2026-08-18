@@ -62,6 +62,16 @@ export type HousekeepingPhotoContext =
   | "damage"
   | "final_condition";
 
+export type MaintenanceCategory =
+  | "plumbing" | "electrical" | "heating_cooling" | "appliance" | "furniture"
+  | "access_lock" | "internet_wifi" | "structural" | "bathroom" | "kitchen"
+  | "safety" | "general" | "other";
+export type MaintenanceSeverity = "minor" | "moderate" | "major" | "critical";
+export type MaintenanceImpact = "none" | "degraded" | "out_of_service";
+export type MaintenancePhotoContext =
+  | "reported_problem" | "diagnostic" | "during_repair"
+  | "repaired_condition" | "damage" | "other";
+
 export type Profile = {
   id: string;
   first_name: string;
@@ -151,6 +161,7 @@ export type TaskAttachment = {
   mime_type: "image/jpeg" | "image/png" | "image/webp";
   size_bytes: number;
   housekeeping_context: HousekeepingPhotoContext | null;
+  maintenance_context: MaintenancePhotoContext | null;
   created_at: string;
 };
 
@@ -185,6 +196,29 @@ export type HousekeepingJob = {
   requires_final_photo: boolean;
   inspected_by: string | null;
   inspected_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MaintenanceIssue = {
+  id: string;
+  task_id: string;
+  apartment_id: string | null;
+  location_description: string | null;
+  category: MaintenanceCategory;
+  severity: MaintenanceSeverity;
+  reported_by: string;
+  reported_at: string;
+  operational_impact: MaintenanceImpact;
+  restoration_status: ApartmentStatus | null;
+  source_housekeeping_job_id: string | null;
+  diagnostic_notes: string | null;
+  work_performed: string | null;
+  parts_notes: string | null;
+  resolution_summary: string | null;
+  verified_by: string | null;
+  verified_at: string | null;
+  closed_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -259,7 +293,7 @@ export type Database = {
       >;
       task_attachments: TableDefinition<
         TaskAttachment,
-        Omit<TaskAttachment, "id" | "created_at" | "housekeeping_context"> & Partial<Pick<TaskAttachment, "id" | "created_at" | "housekeeping_context">>,
+        Omit<TaskAttachment, "id" | "created_at" | "housekeeping_context" | "maintenance_context"> & Partial<Pick<TaskAttachment, "id" | "created_at" | "housekeeping_context" | "maintenance_context">>,
         never
       >;
       task_activity: TableDefinition<TaskActivity, never, never>;
@@ -277,6 +311,11 @@ export type Database = {
         HousekeepingJob,
         Omit<HousekeepingJob, "id" | "inspected_by" | "inspected_at" | "created_at" | "updated_at"> & Partial<Pick<HousekeepingJob, "id" | "inspected_by" | "inspected_at" | "created_at" | "updated_at">>,
         Partial<Pick<HousekeepingJob, "inspected_by" | "inspected_at">>
+      >;
+      maintenance_issues: TableDefinition<
+        MaintenanceIssue,
+        Omit<MaintenanceIssue, "id" | "reported_at" | "diagnostic_notes" | "work_performed" | "parts_notes" | "resolution_summary" | "verified_by" | "verified_at" | "closed_at" | "created_at" | "updated_at"> & Partial<Pick<MaintenanceIssue, "id" | "reported_at" | "diagnostic_notes" | "work_performed" | "parts_notes" | "resolution_summary" | "verified_by" | "verified_at" | "closed_at" | "created_at" | "updated_at">>,
+        Partial<Omit<MaintenanceIssue, "id" | "task_id" | "reported_by" | "reported_at" | "created_at" | "updated_at">>
       >;
     };
     Views: Record<string, never>;
@@ -333,6 +372,42 @@ export type Database = {
         };
         Returns: undefined;
       };
+      create_maintenance_issue: {
+        Args: {
+          problem_title: string;
+          problem_description: string;
+          target_apartment_id: string | null;
+          internal_location: string;
+          selected_category: MaintenanceCategory;
+          selected_severity: MaintenanceSeverity;
+          selected_impact: MaintenanceImpact;
+          task_priority_value: TaskPriority;
+          assigned_maintenance_id: string | null;
+          task_due_at: string | null;
+          housekeeping_source_id?: string | null;
+        };
+        Returns: string;
+      };
+      update_maintenance_issue: {
+        Args: {
+          target_task_id: string;
+          selected_category: MaintenanceCategory;
+          selected_severity: MaintenanceSeverity;
+          selected_impact: MaintenanceImpact;
+          task_priority_value: TaskPriority;
+          assigned_maintenance_id: string | null;
+          task_due_at: string | null;
+        };
+        Returns: undefined;
+      };
+      update_maintenance_work: {
+        Args: { target_task_id: string; new_diagnostic_notes: string; new_work_performed: string; new_parts_notes: string; new_resolution_summary: string };
+        Returns: undefined;
+      };
+      transition_maintenance_issue: {
+        Args: { target_task_id: string; next_status: TaskStatus; transition_note?: string | null };
+        Returns: undefined;
+      };
     };
     Enums: {
       app_role: AppRole;
@@ -343,6 +418,10 @@ export type Database = {
       task_activity_type: TaskActivityType;
       cleaning_type: CleaningType;
       housekeeping_photo_context: HousekeepingPhotoContext;
+      maintenance_category: MaintenanceCategory;
+      maintenance_severity: MaintenanceSeverity;
+      maintenance_impact: MaintenanceImpact;
+      maintenance_photo_context: MaintenancePhotoContext;
     };
     CompositeTypes: Record<string, never>;
   };

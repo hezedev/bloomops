@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document describes the Phase 1 foundation, Phase 2 task engine, Phase 3 housekeeping extension, security policies, audit behavior, Storage boundary, and safe development setup. Files in `supabase/migrations/` are the executable schema source of truth.
+This document describes the Phase 1 foundation, Phase 2 task engine, Phase 3 housekeeping extension, Phase 4 maintenance extension, security policies, audit behavior, Storage boundary, and safe development setup. Files in `supabase/migrations/` are the executable schema source of truth.
 
 ## Migration strategy
 
@@ -16,6 +16,8 @@ The initial migration is `202608170001_phase_1_foundation.sql`. The forward migr
 `202608170003_phase_2_task_management.sql` adds the task engine, transition/checklist enforcement, task activity, task collaboration, private attachment bucket, and all Phase 2 RLS policies.
 
 `202608170004_phase_3_housekeeping.sql` adds cleaning types, checklist templates, the task-linked housekeeping job extension, photo context, guarded apartment synchronization, workflow RPCs, Phase 3 RLS, and representative templates.
+
+`202608180001_phase_4_maintenance.sql` adds maintenance category/severity/impact/photo enums, the task-linked issue extension, reporter access, repair/verification workflows, multiple-blocker-safe apartment synchronization, Housekeeping coexistence, and Phase 4 RLS.
 
 ## Schema
 
@@ -73,6 +75,12 @@ Priorities are `low`, `normal`, `high`, and `urgent`. Statuses are `todo`, `in_p
 
 Cleaning types are `checkout`, `routine`, `deep`, and `linen_service`. Instantiated steps live in `task_checklist_items`, so template changes never mutate existing work. `task_attachments.housekeeping_context` optionally classifies cleaning evidence while retaining Phase 2 Storage security.
 
+### Phase 4 maintenance table
+
+- `maintenance_issues`: one-to-one task extension with apartment/internal location, category, severity, reporter/time, operational impact/restoration state, optional housekeeping source, repair record, and verification/closure metadata.
+
+Categories cover the principal property systems plus general/other. Severity is `minor`, `moderate`, `major`, or `critical`; operational impact is `none`, `degraded`, or `out_of_service`. `task_attachments.maintenance_context` classifies reported, diagnostic, during-repair, repaired-condition, damage, or other evidence while retaining the existing private bucket and policies.
+
 ## Row Level Security
 
 RLS is enabled on all Phase 1 public tables. Anonymous receives no table privileges or policies.
@@ -83,13 +91,14 @@ RLS is enabled on all Phase 1 public tables. Anonymous receives no table privile
 | `employees` | Read/create/update/delete | Read/create/update | Read own linked record only |
 | `apartments` | Read/create/update/delete | Read/create/update | Read only while active |
 | `audit_log` | Read | Read | No access |
-| `tasks` | All visible; create/update | All visible; create/update | Assigned active tasks only; workflow update only |
+| `tasks` | All visible; create/update | All visible; create/update | Assigned active tasks plus own maintenance reports; workflow update only |
 | `task_checklist_items` | Manage/read permitted tasks | Manage/read permitted tasks | Read assigned; complete while in progress |
 | `task_comments` | Read/add on permitted tasks | Read/add on permitted tasks | Read/add on assigned tasks |
 | `task_attachments` | Read/add/remove on permitted tasks | Read/add/remove on permitted tasks | Read/add assigned; remove own |
 | `task_activity` | Read all task activity | Read all task activity | Read assigned task activity |
 | Housekeeping templates/items | Read/manage | Read/manage | Read only while active |
 | `housekeeping_jobs` | Read/create/update | Read/create/update | Assigned Housekeeping only; Maintenance none |
+| `maintenance_issues` | Read/manage | Read/manage | Assigned Maintenance or own report only; workflow RPCs constrain writes |
 
 Helper functions (`current_app_role`, `is_active_user`, `can_manage_operations`, and `is_owner_admin`) are `SECURITY DEFINER`, use an empty search path, and are executable only by `authenticated`. This avoids recursive profile-policy evaluation while keeping the logic centralized.
 
@@ -129,6 +138,19 @@ The `task-attachments` bucket is private. Its Storage RLS reads the task ID and 
 - Manual apartment status changes are blocked while an active housekeeping job controls that apartment.
 - Cancelling an unstarted job restores its recorded prior state; cancelling started work leaves the apartment `cleaning_required`.
 
+### Phase 4 maintenance table and integrity enforcement
+
+`maintenance_issues` links uniquely to a generic task and stores optional apartment/internal location, category, severity, reporter/time, operational impact, safe restoration status, optional source housekeeping job, diagnostic/work/parts notes, resolution summary, and verifier/closure metadata. It does not duplicate task assignment, priority, due time, instructions, lifecycle, comments, evidence, or activity.
+
+- Management, Maintenance, and Housekeeping report through `create_maintenance_issue`; nonmanagement reports are database-forced to unassigned and nonblocking.
+- Only active Maintenance employees are eligible assignees. Critical severity requires High or Urgent task priority.
+- Linked task location/type/status and issue origin, impact, severity, repair, and verification fields are protected from arbitrary writes.
+- Assigned Maintenance workers may start/resume, record repair fields, attach evidence, and submit for review. A resolution summary gates review; critical/out-of-service repairs also require repaired-condition evidence.
+- Only management may set operational impact, reject with a reason, verify completion, cancel, or close. Workers cannot self-verify.
+- Out-of-service updates take an apartment transaction lock. The apartment remains `maintenance` while any blocker is active and restores only after the final blocker closes.
+- Restoration respects active housekeeping state (`cleaning_required`, `cleaning`, or `inspection`) and otherwise uses the preserved pre-maintenance state; ambiguous maintenance state falls back to `cleaning_required` rather than assuming `ready`.
+- Cleaning may progress while blocking maintenance continues to hold the apartment unavailable.
+
 ## Active-user behavior
 
 Inactive profiles may read only their own profile so the application can determine that access is paused. They cannot read apartments or other operational records. The server data access layer redirects such sessions to the inactive-account screen.
@@ -137,7 +159,7 @@ Deactivating an employee record does not automatically deactivate a linked login
 
 ## Local seed data
 
-`supabase/seed.sql` contains deterministic `.test` employee emails, apartments covering operational states, and four reusable housekeeping templates. It contains no passwords, Auth users, secrets, reservations, or later-phase workflow records. The local Auth bootstrap adds task-linked housekeeping scenarios after the fake manager and cleaner identities exist.
+`supabase/seed.sql` contains deterministic `.test` employee emails, apartments covering operational states, and four reusable housekeeping templates. It contains no passwords, Auth users, secrets, or reservations. The local Auth bootstrap adds task-linked housekeeping and maintenance scenarios after the fake workflow identities exist.
 
 Recreate it with:
 
@@ -209,6 +231,7 @@ The pgTAP suites verify:
 - Phase 2 RLS on all five task tables and the private bucket.
 - Owner/manager capabilities, active assignment, Housekeeping/Maintenance isolation, protected transitions, required checklists, comment/attachment/object isolation, archiving, and immutable history.
 - Phase 3 template snapshots, active-job conflicts, cleaner eligibility, direct-bypass protection, photo/checklist gates, apartment-state synchronization, inspection/rework, cancellation, and Maintenance isolation.
+- Phase 4 reporting roles, reporter scoping, maintenance-only assignment, critical-priority coupling, protected fields/transitions, repair/evidence gates, manager-only verification, multiple blockers, safe restoration, inactive denial, and generic task history reuse.
 
 Run against the disposable local database with `npm run db:test`. Never point these tests at production.
 
