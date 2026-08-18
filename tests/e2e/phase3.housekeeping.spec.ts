@@ -44,6 +44,8 @@ test.describe.serial("Phase 3 housekeeping", () => {
   test("manager sees workload and creates checkout cleaning on desktop", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await login(page, accounts.manager);
+    await page.goto("/planned/housekeeping");
+    await expect(page).toHaveURL("/housekeeping");
     await page.goto("/housekeeping");
     await expect(page.getByRole("heading", { name: "Housekeeping queue" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Cleaner workload" })).toBeVisible();

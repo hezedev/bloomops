@@ -12,6 +12,7 @@ const AREAS: Record<string, { title: string; phase: string; description: string 
 export default async function PlannedAreaPage({ params }: { params: Promise<{ area: string }> }) {
   const { area } = await params;
   if (area === "tasks") redirect("/tasks");
+  if (area === "housekeeping") redirect("/housekeeping");
   if (area === "maintenance") redirect("/maintenance");
   const item = AREAS[area];
   if (!item) notFound();

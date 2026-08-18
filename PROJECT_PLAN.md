@@ -215,7 +215,7 @@ Defects found and fixed during closure:
 2. `create_maintenance_issue` declared `issue_id` and populated it with `returning id into issue_id`, but never read it. The variable and its `returning` clause were removed; the function still returns `created_task_id`.
 3. `/planned/maintenance` still rendered "Maintenance is planned, not simulated" after Phase 4 shipped, contradicting the live `/maintenance` navigation entry. It now redirects to `/maintenance`, matching the Phase 2 `tasks` precedent, and a Playwright assertion covers the redirect.
 
-Known limitations: the standard Turbopack build remains blocked only by this execution environment prohibiting its internal CSS helper from binding a local port; the documented Webpack production build reports no application defect. The `/planned/housekeeping` placeholder carries the same stale-claim defect as item 3 above, but it belongs to Phase 3 and was left untouched to avoid broadening Phase 4 scope.
+Known limitations: the standard Turbopack build remains blocked only by this execution environment prohibiting its internal CSS helper from binding a local port; the documented Webpack production build reports no application defect. Post-Phase-4 cleanup: the stale `/planned/housekeeping` placeholder was corrected to redirect to the live `/housekeeping` route, with browser regression coverage including a negative-control verification.
 
 **Commit SHA:** `TBD`
 
