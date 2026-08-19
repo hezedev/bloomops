@@ -13,7 +13,6 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
     <div className="app-frame">
       <aside className="sidebar">
         <Brand />
-        <div className="workspace-label">Workspace</div>
         <AppNav canManage={canManage} />
         <div className="sidebar-account">
           <span className="avatar" aria-hidden="true">{initials.toUpperCase()}</span>
@@ -39,7 +38,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
       </header>
 
       <main className="app-main">{children}</main>
-      <div className="mobile-nav-wrap"><AppNav canManage={canManage} /></div>
+      <div className="mobile-nav-wrap"><AppNav canManage={canManage} variant="mobile" /></div>
     </div>
   );
 }

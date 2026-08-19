@@ -13,7 +13,7 @@ import type { ApartmentStatus } from "@/types/database";
 export const metadata: Metadata = { title: "Overview" };
 export const dynamic = "force-dynamic";
 
-/** Each apartment status links into the apartment directory rather than a fake view. */
+/** Each status drills into the area that actually owns that state. */
 const APARTMENT_LINKS: Record<ApartmentStatus, string> = {
   vacant: "/apartments",
   occupied: "/apartments",
@@ -23,6 +23,42 @@ const APARTMENT_LINKS: Record<ApartmentStatus, string> = {
   ready: "/apartments",
   maintenance: "/maintenance?impact=out_of_service",
 };
+
+/** Reading order for the state strip: settled states first, then work in flight. */
+const STRIP_ORDER: ApartmentStatus[] = [
+  "occupied",
+  "ready",
+  "vacant",
+  "cleaning_required",
+  "cleaning",
+  "inspection",
+  "maintenance",
+];
+
+function greeting(hour: number): string {
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+/** Compact clock line, e.g. "08:53 · 3h 09m". Presentation only. */
+function compactWorked(minutes: number): string {
+  const safe = Math.max(0, Math.round(minutes));
+  return `${Math.floor(safe / 60)}h ${String(safe % 60).padStart(2, "0")}m`;
+}
+
+function MetricList({ items }: { items: Array<[string, number | string]> }) {
+  return (
+    <dl className="metric-list">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export default async function OverviewPage() {
   const user = await requireActiveUser();
@@ -37,54 +73,42 @@ export default async function OverviewPage() {
           : "Not clocked in";
 
     return (
-      <div className="page-shell">
-        <header className="page-header overview-header">
+      <div className="page-shell dashboard-shell">
+        <header className="page-header">
           <div>
             <p className="eyebrow">My day</p>
             <h1>Good to see you, {user.firstName || user.displayName}.</h1>
-            <p>Your current work and attendance for {mine.today}.</p>
+            <p>
+              {mine.today} · {ROLE_LABELS[user.role]}
+            </p>
           </div>
-          <div className="identity-card">
-            <span>Signed in as</span>
-            <strong>{user.email}</strong>
-            <small>{ROLE_LABELS[user.role]}</small>
-          </div>
+          <Link className="button button-secondary" href="/attendance">
+            Open attendance
+          </Link>
         </header>
 
-        <section className="panel clock-console">
+        <section className="panel">
           <div className="panel-header">
             <div>
               <p className="eyebrow">My attendance</p>
               <h2>{stateLabel}</h2>
             </div>
-            <Link className="button button-secondary" href="/attendance">
-              Open attendance
-            </Link>
           </div>
-          <dl className="clock-facts">
-            <div>
-              <dt>Today&apos;s schedule</dt>
-              <dd>
-                {mine.schedule
+          <MetricList
+            items={[
+              [
+                "Today's schedule",
+                mine.schedule
                   ? `${businessTime(mine.schedule.starts_at, mine.timezone)} – ${businessTime(mine.schedule.ends_at, mine.timezone)}`
-                  : "No scheduled period"}
-              </dd>
-            </div>
-            <div>
-              <dt>Worked today</dt>
-              <dd>{formatDuration(mine.workedMinutes)}</dd>
-            </div>
-            <div>
-              <dt>Break today</dt>
-              <dd>{formatDuration(mine.breakMinutes)}</dd>
-            </div>
-            {mine.clockedInAt && (
-              <div>
-                <dt>Clocked in</dt>
-                <dd>{businessTime(mine.clockedInAt, mine.timezone)}</dd>
-              </div>
-            )}
-          </dl>
+                  : "None",
+              ],
+              ["Worked today", formatDuration(mine.workedMinutes)],
+              ["Break today", formatDuration(mine.breakMinutes)],
+              ...(mine.clockedInAt
+                ? ([["Clocked in", businessTime(mine.clockedInAt, mine.timezone)]] as Array<[string, string]>)
+                : []),
+            ]}
+          />
         </section>
 
         <section className="panel">
@@ -108,29 +132,27 @@ export default async function OverviewPage() {
               description="Assigned tasks, cleaning jobs, and maintenance work will appear here."
             />
           ) : (
-            <ul className="attendance-history">
+            <ul className="record-list">
               {mine.myTasks.map((task) => (
                 <li key={task.id}>
-                  <div>
-                    <strong>
-                      <Link
-                        href={
-                          task.area === "housekeeping"
-                            ? `/housekeeping/${task.id}`
-                            : task.area === "maintenance"
-                              ? `/maintenance/${task.id}`
-                              : `/tasks/${task.id}`
-                        }
-                      >
-                        {task.title}
-                      </Link>
-                    </strong>
-                    <small>
-                      {task.apartmentName ? `${task.apartmentName} · ` : ""}
-                      {TASK_STATUS_LABELS[task.status]}
-                    </small>
-                  </div>
-                  <span className="active-pill">{task.area}</span>
+                  <Link
+                    href={
+                      task.area === "housekeeping"
+                        ? `/housekeeping/${task.id}`
+                        : task.area === "maintenance"
+                          ? `/maintenance/${task.id}`
+                          : `/tasks/${task.id}`
+                    }
+                  >
+                    <span className="record-main">
+                      <strong>{task.title}</strong>
+                      <small>
+                        {task.apartmentName ? `${task.apartmentName} · ` : ""}
+                        {TASK_STATUS_LABELS[task.status]}
+                      </small>
+                    </span>
+                    <span className="active-pill">{task.area}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -141,290 +163,251 @@ export default async function OverviewPage() {
   }
 
   const board = await getManagementDashboard();
+  const localHour = Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: board.timezone, hour: "2-digit", hour12: false }).format(
+      new Date(board.now),
+    ),
+  );
+  const dateLine = new Intl.DateTimeFormat("en-GB", {
+    timeZone: board.timezone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date(board.now));
+
   const quickActions = [
     { label: "Create task", href: "/tasks/new" },
     { label: "Create cleaning job", href: "/housekeeping/new" },
     { label: "Report maintenance issue", href: "/maintenance/new" },
     { label: "Create staff schedule", href: "/attendance/schedules" },
-    { label: "View attendance", href: "/attendance" },
     { label: "Add apartment", href: "/apartments/new" },
     { label: "Add employee", href: "/staff/new" },
   ];
 
+  const dueToday =
+    board.todayView.tasksDue + board.todayView.housekeepingDue + board.todayView.maintenanceDue;
+
   return (
     <div className="page-shell dashboard-shell">
-      <header className="page-header overview-header">
+      <header className="page-header dashboard-header">
         <div>
           <p className="eyebrow">Management dashboard</p>
-          <h1>Good to see you, {user.firstName || user.displayName}.</h1>
-          <p className="page-subtitle">
-            Operational day {board.today} · {board.timezone}
+          <h1>
+            {greeting(localHour)}, {user.firstName || user.displayName}.
+          </h1>
+          <p>
+            {dateLine} · {board.attention.length} items need attention · {board.todayView.workingNow} working
+            now
           </p>
         </div>
         <div className="header-actions">
+          <Link className="button button-secondary" href="/attendance">
+            Attendance
+          </Link>
           <Link className="button button-secondary" href="/reports">
             Reports
-          </Link>
-          <Link className="button button-primary" href="/attendance">
-            Attendance
           </Link>
         </div>
       </header>
 
-      <section className="panel" aria-label="Needs attention">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Act next</p>
-            <h2>Needs attention</h2>
-          </div>
-          <span>{board.attention.length} open</span>
+      <section className="apartment-strip" aria-label="Apartment status summary">
+        <div className="strip-total">
+          <strong>{board.apartments.active}</strong>
+          <span>Apartments</span>
         </div>
-        {board.attention.length === 0 ? (
-          <EmptyState
-            eyebrow="Needs attention"
-            title="Nothing needs attention"
-            description="Overdue, unassigned, blocking, and exception conditions will appear here."
-          />
-        ) : (
-          <ul className="attention-list">
-            {board.attention.slice(0, 12).map((item) => (
-              <li className={`attention-${item.severity}`} key={`${item.rule}-${item.recordId}`}>
-                <span className={`active-pill attention-pill-${item.severity}`}>
-                  {ATTENTION_RULE_LABELS[item.rule]}
-                </span>
-                <div>
-                  <strong>
-                    <Link href={item.href}>{item.title}</Link>
-                  </strong>
-                  <small>
-                    {item.context ? `${item.context} · ` : ""}
-                    {item.reason}
-                  </small>
-                </div>
-                <span className="attention-domain">{item.domain}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="stat-strip" aria-label="Today">
-        <div>
-          <span>Working now</span>
-          <strong>{board.todayView.workingNow}</strong>
-        </div>
-        <div>
-          <span>Scheduled today</span>
-          <strong>{board.todayView.scheduledStaff}</strong>
-        </div>
-        <div>
-          <span>Due today</span>
-          <strong>
-            {board.todayView.tasksDue + board.todayView.housekeepingDue + board.todayView.maintenanceDue}
-          </strong>
-        </div>
-        <div>
-          <span>Completed today</span>
-          <strong>{board.todayView.completed}</strong>
-        </div>
-        <div>
-          <span>Attendance exceptions</span>
-          <strong>{board.todayView.attendanceExceptions}</strong>
-        </div>
-      </section>
-
-      <div className="dashboard-grid">
-        <section className="panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Apartments</p>
-              <h2>{board.apartments.active} active</h2>
-            </div>
-            <Link href="/apartments">View apartments</Link>
-          </div>
-          <div className="status-summary">
-            {(Object.entries(board.apartments.byStatus) as Array<[ApartmentStatus, number]>).map(
-              ([status, value]) => (
-                <Link href={APARTMENT_LINKS[status]} key={status}>
-                  <span className={`summary-dot status-${status}`} />
-                  <span>{APARTMENT_STATUS_LABELS[status]}</span>
-                  <strong>{value}</strong>
-                </Link>
-              ),
-            )}
-          </div>
-        </section>
-
-        <section className="panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Tasks</p>
-              <h2>{board.tasks.open} open</h2>
-            </div>
-            <Link href="/tasks">Manage tasks</Link>
-          </div>
-          <dl className="clock-facts">
-            <div>
-              <dt>Unassigned</dt>
-              <dd>{board.tasks.unassigned}</dd>
-            </div>
-            <div>
-              <dt>In progress</dt>
-              <dd>{board.tasks.inProgress}</dd>
-            </div>
-            <div>
-              <dt>Waiting review</dt>
-              <dd>{board.tasks.review}</dd>
-            </div>
-            <div>
-              <dt>Overdue</dt>
-              <dd>{board.tasks.overdue}</dd>
-            </div>
-            <div>
-              <dt>Urgent unassigned</dt>
-              <dd>{board.tasks.urgentUnassigned}</dd>
-            </div>
-            <div>
-              <dt>Completed today</dt>
-              <dd>{board.tasks.completedToday}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className="panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Housekeeping</p>
-              <h2>{board.housekeeping.open} active jobs</h2>
-            </div>
-            <Link href="/housekeeping">Open housekeeping</Link>
-          </div>
-          <dl className="clock-facts">
-            <div>
-              <dt>Unassigned</dt>
-              <dd>{board.housekeeping.unassigned}</dd>
-            </div>
-            <div>
-              <dt>Cleaning</dt>
-              <dd>{board.housekeeping.inProgress}</dd>
-            </div>
-            <div>
-              <dt>Awaiting inspection</dt>
-              <dd>{board.housekeeping.review}</dd>
-            </div>
-            <div>
-              <dt>Rework</dt>
-              <dd>{board.housekeeping.rework}</dd>
-            </div>
-            <div>
-              <dt>Overdue</dt>
-              <dd>{board.housekeeping.overdue}</dd>
-            </div>
-            <div>
-              <dt>Completed today</dt>
-              <dd>{board.housekeeping.completedToday}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className="panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Maintenance</p>
-              <h2>{board.maintenance.open} open issues</h2>
-            </div>
-            <Link href="/maintenance">Open maintenance</Link>
-          </div>
-          <dl className="clock-facts">
-            <div>
-              <dt>Critical</dt>
-              <dd>{board.maintenance.critical}</dd>
-            </div>
-            <div>
-              <dt>Out of service</dt>
-              <dd>{board.maintenance.blocking}</dd>
-            </div>
-            <div>
-              <dt>Unassigned</dt>
-              <dd>{board.maintenance.unassigned}</dd>
-            </div>
-            <div>
-              <dt>Awaiting verification</dt>
-              <dd>{board.maintenance.review}</dd>
-            </div>
-            <div>
-              <dt>Overdue</dt>
-              <dd>{board.maintenance.overdue}</dd>
-            </div>
-            <div>
-              <dt>Apartments in maintenance</dt>
-              <dd>{board.maintenance.apartmentsInMaintenance}</dd>
-            </div>
-          </dl>
-        </section>
-      </div>
-
-      <section className="panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Attendance</p>
-            <h2>Working now</h2>
-          </div>
-          <Link href="/attendance">Attendance board</Link>
-        </div>
-        {board.workingNow.length === 0 ? (
-          <EmptyState
-            eyebrow="Attendance"
-            title="Nobody is clocked in"
-            description="Staff currently working or on break will appear here."
-          />
-        ) : (
-          <div className="data-table working-table">
-            <div className="table-row table-head">
-              <span>Employee</span>
-              <span>Department</span>
-              <span>State</span>
-              <span>Clock-in</span>
-              <span>Worked</span>
-              <span>Break</span>
-            </div>
-            {board.workingNow.map((row) => (
-              <div className="table-row" key={row.employeeId}>
-                <span className="primary-cell">{row.name}</span>
-                <span data-label="Department">{row.department}</span>
-                <span data-label="State">
-                  <span className={`active-pill clock-state-${row.state}`}>
-                    {row.state === "on_break" ? "On break" : "Working now"}
-                  </span>
-                </span>
-                <span data-label="Clock-in">{businessTime(row.clockedInAt, board.timezone)}</span>
-                <span data-label="Worked">{formatDuration(row.workedMinutes)}</span>
-                <span data-label="Break">{formatDuration(row.breakMinutes)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="section-help">
-          Bloom Ops has no reservation source, so guest arrivals, departures, and occupancy forecasts are
-          deliberately not shown.
-        </p>
-      </section>
-
-      <section className="panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Shortcuts</p>
-            <h2>Quick actions</h2>
-          </div>
-        </div>
-        <div className="quick-actions">
-          {quickActions.map((action) => (
-            <Link className="button button-secondary" href={action.href} key={action.href}>
-              {action.label}
+        <div className="strip-states">
+          {STRIP_ORDER.map((status) => (
+            <Link className="strip-state" href={APARTMENT_LINKS[status]} key={status}>
+              <span className={`strip-dot status-edge-${status}`} aria-hidden="true" />
+              <span className="strip-count">{board.apartments.byStatus[status]}</span>
+              <span className="strip-label">{APARTMENT_STATUS_LABELS[status]}</span>
             </Link>
           ))}
         </div>
       </section>
+
+      <div className="dashboard-columns">
+        <div className="dashboard-primary">
+          <section className="panel" aria-label="Needs attention">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Act next</p>
+                <h2>Needs attention</h2>
+              </div>
+              <span>{board.attention.length} open</span>
+            </div>
+            {board.attention.length === 0 ? (
+              <EmptyState
+                eyebrow="Needs attention"
+                title="Nothing needs attention"
+                description="Overdue, unassigned, blocking, and exception conditions appear here."
+              />
+            ) : (
+              <ul className="attention-list">
+                {board.attention.map((item) => (
+                  <li key={`${item.rule}-${item.recordId}`}>
+                    <Link href={item.href}>
+                      <span className={`attention-marker attention-${item.severity}`} aria-hidden="true" />
+                      <span className="attention-body">
+                        <span className="attention-title">
+                          <strong>{item.title}</strong>
+                          <span className="attention-rule">{ATTENTION_RULE_LABELS[item.rule]}</span>
+                        </span>
+                        <span className="attention-meta">
+                          <span className="attention-domain">{item.domain}</span>
+                          {item.context && <span>{item.context}</span>}
+                          <span>{item.reason}</span>
+                        </span>
+                      </span>
+                      {item.time && <span className="attention-time">{item.time}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Today</p>
+                <h2>Today&apos;s operations</h2>
+              </div>
+              <span>{board.today}</span>
+            </div>
+            <MetricList
+              items={[
+                ["Work due today", dueToday],
+                ["Completed today", board.todayView.completed],
+                ["Scheduled staff", board.todayView.scheduledStaff],
+                ["Working now", board.todayView.workingNow],
+                ["Attendance exceptions", board.todayView.attendanceExceptions],
+                ["Pending timesheets", board.attendance.pendingTimesheets],
+              ]}
+            />
+            <p className="section-help">
+              Bloom Ops has no reservation source, so guest arrivals, departures, and occupancy forecasts are
+              deliberately not shown.
+            </p>
+          </section>
+        </div>
+
+        <aside className="dashboard-secondary">
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Attendance</p>
+                <h2>Working now</h2>
+              </div>
+              <Link href="/attendance">Board</Link>
+            </div>
+            {board.workingNow.length === 0 ? (
+              <p className="section-empty">Nobody is clocked in right now.</p>
+            ) : (
+              <ul className="people-list">
+                {board.workingNow.map((row) => (
+                  <li key={row.employeeId}>
+                    <span className="avatar" aria-hidden="true">
+                      {row.name
+                        .split(" ")
+                        .map((part) => part.charAt(0))
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </span>
+                    <span className="people-main">
+                      <strong>{row.name}</strong>
+                      <small>
+                        {row.department} · {businessTime(row.clockedInAt, board.timezone)} ·{" "}
+                        {compactWorked(row.workedMinutes)}
+                      </small>
+                    </span>
+                    <span className={`active-pill clock-state-${row.state}`}>
+                      {row.state === "on_break" ? "Break" : "Working"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Housekeeping</p>
+                <h2>{board.housekeeping.open} active jobs</h2>
+              </div>
+              <Link href="/housekeeping">Open housekeeping</Link>
+            </div>
+            <MetricList
+              items={[
+                ["Unassigned", board.housekeeping.unassigned],
+                ["Cleaning", board.housekeeping.inProgress],
+                ["Awaiting inspection", board.housekeeping.review],
+                ["Rework", board.housekeeping.rework],
+                ["Overdue", board.housekeeping.overdue],
+                ["Completed today", board.housekeeping.completedToday],
+              ]}
+            />
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Maintenance</p>
+                <h2>{board.maintenance.open} open issues</h2>
+              </div>
+              <Link href="/maintenance">Open maintenance</Link>
+            </div>
+            <MetricList
+              items={[
+                ["Critical", board.maintenance.critical],
+                ["Out of service", board.maintenance.blocking],
+                ["Unassigned", board.maintenance.unassigned],
+                ["Awaiting verification", board.maintenance.review],
+                ["Overdue", board.maintenance.overdue],
+                ["Apartments in maintenance", board.maintenance.apartmentsInMaintenance],
+              ]}
+            />
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Tasks</p>
+                <h2>{board.tasks.open} open</h2>
+              </div>
+              <Link href="/tasks">Manage tasks</Link>
+            </div>
+            <MetricList
+              items={[
+                ["Unassigned", board.tasks.unassigned],
+                ["In progress", board.tasks.inProgress],
+                ["Waiting review", board.tasks.review],
+                ["Overdue", board.tasks.overdue],
+                ["Urgent unassigned", board.tasks.urgentUnassigned],
+                ["Completed today", board.tasks.completedToday],
+              ]}
+            />
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Shortcuts</p>
+                <h2>Quick actions</h2>
+              </div>
+            </div>
+            <div className="quick-actions">
+              {quickActions.map((action) => (
+                <Link className="button button-secondary" href={action.href} key={action.href}>
+                  {action.label}
+                </Link>
+              ))}
+            </div>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

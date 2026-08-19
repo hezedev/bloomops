@@ -117,6 +117,14 @@ async function bootstrapAttendanceScenarios(admin, managerProfileId, cleanerProf
     const { error } = await admin.from(table).delete().in("id", ids);
     if (error) throw error;
   }
+  // Acceptance runs create schedules through the application, so they carry generated
+  // identifiers. Clear by employee as well, or the exclusion constraint rejects the
+  // fixture rows on the next run.
+  const { error: scheduleCleanupError } = await admin
+    .from("work_schedules")
+    .delete()
+    .in("employee_id", Object.values(EMPLOYEE_IDS));
+  if (scheduleCleanupError) throw scheduleCleanupError;
   // Timesheets are unique per employee and period, so acceptance runs can leave rows
   // with other identifiers behind. Clear by employee rather than by fixture id.
   const { error: timesheetCleanupError } = await admin

@@ -110,6 +110,8 @@ export type AttentionItem = {
   title: string;
   context: string | null;
   reason: string;
+  /** Short operational time label, when the source record carries one. */
+  time: string | null;
   href: string;
 };
 
@@ -120,6 +122,7 @@ export type AttentionCandidate = {
   title: string;
   context?: string | null;
   reason: string;
+  time?: string | null;
   href: string;
 };
 
@@ -147,6 +150,7 @@ export function buildAttentionList(candidates: AttentionCandidate[]): AttentionI
       title: candidate.title,
       context: candidate.context ?? null,
       reason: candidate.reason,
+      time: candidate.time ?? null,
       href: candidate.href,
     }))
     .sort((left, right) => {

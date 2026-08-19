@@ -188,7 +188,7 @@ for (const restricted of [
     await page.goto("/apartments");
     await expect(page.getByRole("heading", { name: "Apartments" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Add apartment/ })).toHaveCount(0);
-    await page.locator(".data-table a.table-row").first().click();
+    await page.locator(".apartment-grid a.apartment-card").first().click();
     await expect(page.getByRole("link", { name: "Edit record" })).toHaveCount(0);
 
     await page.goto("/apartments/new");
@@ -280,7 +280,7 @@ test("desktop pages fit at 1440px and produce acceptance screenshots", async ({ 
   await login(page, accounts.owner);
 
   const routes = [
-    ["/overview", /Good to see you/],
+    ["/overview", /^Good (morning|afternoon|evening|to see you), /],
     ["/apartments", "Apartments"],
     ["/apartments/new", "Add an apartment"],
     ["/staff", "Staff"],
@@ -312,7 +312,7 @@ test("mobile pages and navigation remain usable at 390px", async ({ page }) => {
   await login(page, accounts.owner);
 
   const routes = [
-    ["/overview", /Good to see you/],
+    ["/overview", /^Good (morning|afternoon|evening|to see you), /],
     ["/apartments", "Apartments"],
     ["/apartments/new", "Add an apartment"],
     ["/staff", "Staff"],
@@ -330,7 +330,7 @@ test("mobile pages and navigation remain usable at 390px", async ({ page }) => {
   await page.goto("/apartments");
   await page.screenshot({ path: "test-results/acceptance/mobile-apartments.png", fullPage: true });
 
-  await page.locator(".data-table a.table-row").first().click();
+  await page.locator(".apartment-grid a.apartment-card").first().click();
   await assertNoHorizontalOverflow(page);
   await page.getByRole("link", { name: "Edit record" }).click();
   await expect(page.getByRole("heading", { name: /^Edit / })).toBeVisible();

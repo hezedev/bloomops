@@ -7,6 +7,7 @@ import {
   addDays,
   breakMinutes as breakMinutesOf,
   businessDate,
+  businessTime,
   scheduledMinutes,
   workedMinutes,
 } from "@/lib/domain/attendance";
@@ -211,6 +212,13 @@ export async function getManagementDashboard(): Promise<ManagementDashboard> {
   const candidates: AttentionCandidate[] = [];
   const apartmentName = (id: string | null) =>
     id ? (grouped.apartmentById.get(id)?.name ?? null) : null;
+  /** Short due-time label from the record's own due date; null when it has none. */
+  const dueLabel = (task: TaskRow) => {
+    if (!task.due_at) return null;
+    return isTaskOverdue(task.due_at, task.status, now)
+      ? `Overdue · was due ${businessTime(task.due_at, policy.timezone)}`
+      : `Due ${businessTime(task.due_at, policy.timezone)}`;
+  };
 
   for (const task of grouped.maintenance) {
     const issue = maintenanceMeta(task);
@@ -228,6 +236,7 @@ export async function getManagementDashboard(): Promise<ManagementDashboard> {
       title: task.title,
       context: apartmentName(task.apartment_id) ?? issue.location_description,
       reason: `${issue.severity} severity · ${issue.operational_impact.replace(/_/g, " ")}`,
+      time: dueLabel(task),
       href: `/maintenance/${task.id}`,
     });
   }
@@ -245,6 +254,7 @@ export async function getManagementDashboard(): Promise<ManagementDashboard> {
       title: task.title,
       context: apartmentName(task.apartment_id),
       reason: grouped.housekeepingByTask.get(task.id)?.cleaning_type.replace(/_/g, " ") ?? "cleaning",
+      time: dueLabel(task),
       href: `/housekeeping/${task.id}`,
     });
   }
@@ -263,6 +273,7 @@ export async function getManagementDashboard(): Promise<ManagementDashboard> {
       title: task.title,
       context: apartmentName(task.apartment_id),
       reason: `${task.priority} priority · ${task.task_type}`,
+      time: dueLabel(task),
       href: `/tasks/${task.id}`,
     });
   }
@@ -276,6 +287,7 @@ export async function getManagementDashboard(): Promise<ManagementDashboard> {
       title: `${row.employee.first_name} ${row.employee.last_name}`,
       context: row.employee.department,
       reason: row.exceptions.join(", ").replace(/_/g, " "),
+      time: row.session ? `Clocked in ${businessTime(row.session.clocked_in_at, policy.timezone)}` : null,
       href: row.session ? `/attendance/sessions/${row.session.id}` : "/attendance",
     });
   }
@@ -287,6 +299,7 @@ export async function getManagementDashboard(): Promise<ManagementDashboard> {
       title: sheet.employeeName,
       context: `Week of ${sheet.period_start}`,
       reason: "Submitted and awaiting management approval",
+      time: null,
       href: `/attendance/timesheets?employee=${sheet.employee_id}&period=${sheet.period_start}`,
     });
   }

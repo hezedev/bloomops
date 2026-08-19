@@ -43,7 +43,9 @@ async function noOverflow(page: Page) {
 
 /** A labelled figure inside a dashboard panel's definition list. */
 function fact(panel: Locator, label: string): Locator {
-  return panel.locator("dl.clock-facts > div").filter({ hasText: new RegExp(`^${label}`) });
+  return panel
+    .locator("dl.metric-list > div, dl.clock-facts > div")
+    .filter({ hasText: new RegExp(`^${label}`) });
 }
 
 /** Counts computed straight from the source tables, for reconciliation. */
@@ -195,7 +197,10 @@ test.describe.serial("Phase 6 management dashboard", () => {
     await expect(page.getByRole("heading", { name: "P6 overdue urgent task" })).toBeVisible();
 
     await page.goto("/overview");
-    await page.locator(".status-summary").getByRole("link", { name: /Maintenance/ }).click();
+    await page
+      .getByRole("region", { name: "Apartment status summary" })
+      .getByRole("link", { name: /Maintenance/ })
+      .click();
     await expect(page).toHaveURL("/maintenance?impact=out_of_service");
     await expect(page.getByRole("heading", { name: "Maintenance queue" })).toBeVisible();
 
