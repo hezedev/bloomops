@@ -47,7 +47,7 @@ test.describe.serial("Phase 3 housekeeping", () => {
     await page.goto("/planned/housekeeping");
     await expect(page).toHaveURL("/housekeeping");
     await page.goto("/housekeeping");
-    await expect(page.getByRole("heading", { name: "Housekeeping queue" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Housekeeping", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Cleaner workload" })).toBeVisible();
     await page.getByRole("link", { name: "+ Create cleaning job" }).click();
     await page.getByLabel("Apartment", { exact: true }).selectOption({ label: "P3-901 · occupied" });
@@ -113,7 +113,7 @@ test.describe.serial("Phase 3 housekeeping", () => {
 
     await login(page, accounts.manager);
     await page.goto(`/housekeeping/${workflowTaskId}`);
-    await page.getByRole("button", { name: "Approve apartment as ready" }).click();
+    await page.getByRole("button", { name: "Approve cleaning" }).click();
     await expect(page.getByText("Task completed successfully.")).toBeVisible();
     expect((await admin.from("apartments").select("status").eq("id", apartmentIds[0]).single()).data?.status).toBe("ready");
   });

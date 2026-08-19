@@ -1,46 +1,419 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+
 import { transitionMaintenanceAction, updateMaintenanceIssueAction } from "@/app/(protected)/maintenance/actions";
 import { deleteTaskAttachmentAction } from "@/app/(protected)/tasks/actions";
 import { MaintenanceWorkForm } from "@/components/maintenance-work-form";
 import { SavedBanner } from "@/components/saved-banner";
 import { AttachmentForm, CommentForm } from "@/components/task-interactions";
 import { TaskPriorityPill, TaskStatusPill } from "@/components/task-status";
+import { ActivityTimeline, EvidenceList, SectionHead } from "@/components/workflow-ui";
 import { ConfirmSubmitButton, SubmitButton } from "@/components/submit-button";
 import { requireActiveUser } from "@/lib/auth/dal";
 import { canManageOperations } from "@/lib/domain/authorization";
-import { MAINTENANCE_CATEGORIES, MAINTENANCE_CATEGORY_LABELS, MAINTENANCE_IMPACTS, MAINTENANCE_IMPACT_LABELS, MAINTENANCE_PHOTO_CONTEXT_LABELS, MAINTENANCE_SEVERITIES, MAINTENANCE_SEVERITY_LABELS, TASK_ACTIVITY_LABELS, TASK_PRIORITIES, TASK_PRIORITY_LABELS } from "@/lib/domain/constants";
+import {
+  MAINTENANCE_CATEGORIES,
+  MAINTENANCE_CATEGORY_LABELS,
+  MAINTENANCE_IMPACTS,
+  MAINTENANCE_IMPACT_LABELS,
+  MAINTENANCE_PHOTO_CONTEXT_LABELS,
+  MAINTENANCE_SEVERITIES,
+  MAINTENANCE_SEVERITY_LABELS,
+  TASK_PRIORITIES,
+  TASK_PRIORITY_LABELS,
+} from "@/lib/domain/constants";
 import { allowedTaskTransitions } from "@/lib/domain/task-lifecycle";
 import { getMaintenanceDetail, listMaintenanceOptions } from "@/lib/data/maintenance";
 import type { TaskStatus } from "@/types/database";
 
 export const metadata: Metadata = { title: "Maintenance issue" };
-const ACTION_LABELS: Record<TaskStatus, string> = { todo: "Return to queue", in_progress: "Start repair", review: "Submit for verification", completed: "Verify repair and close", rejected: "Reject for rework", cancelled: "Cancel issue" };
-const localDateTime = (value: string | null) => value ? new Date(new Date(value).getTime() - new Date(value).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
 
-export default async function MaintenanceDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string | string[] }> }) {
+const ACTION_LABELS: Record<TaskStatus, string> = {
+  todo: "Return to queue",
+  in_progress: "Start repair",
+  review: "Submit for verification",
+  completed: "Verify repair and close",
+  rejected: "Reject for rework",
+  cancelled: "Cancel issue",
+};
+
+const SECONDARY: readonly TaskStatus[] = ["todo", "cancelled"];
+
+const WORKFLOW_STEPS: Array<{ label: string; match: TaskStatus[] }> = [
+  { label: "To do", match: ["todo", "rejected"] },
+  { label: "Repair", match: ["in_progress"] },
+  { label: "Verification", match: ["review"] },
+  { label: "Closed", match: ["completed"] },
+];
+
+const localDateTime = (value: string | null) =>
+  value ? new Date(new Date(value).getTime() - new Date(value).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
+
+export default async function MaintenanceDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string | string[] }>;
+}) {
   const [{ id }, query, user] = await Promise.all([params, searchParams, requireActiveUser()]);
   const [issue, options] = await Promise.all([getMaintenanceDetail(id), listMaintenanceOptions()]);
-  const task = issue.task; const canManage = canManageOperations(user.role);
+  const task = issue.task;
+  const canManage = canManageOperations(user.role);
   const currentWorker = options.workers.find((worker) => worker.profile_id === user.id);
   const isAssignedWorker = currentWorker?.id === task.assigned_employee_id;
-  const transitions = canManage || isAssignedWorker ? allowedTaskTransitions(task.status, canManage ? "management" : "assigned_employee") : [];
+  const transitions =
+    canManage || isAssignedWorker
+      ? allowedTaskTransitions(task.status, canManage ? "management" : "assigned_employee")
+      : [];
   const canRecordWork = canManage || (isAssignedWorker && ["in_progress", "rejected"].includes(task.status));
   const saved = typeof query.saved === "string" ? query.saved : undefined;
-  const rejection = task.status === "rejected" ? [...task.comments].reverse().find((comment) => comment.body.trim()) : undefined;
-  const repairPhotos = task.attachments.filter((attachment) => attachment.maintenance_context === "repaired_condition").length;
-  return <div className="page-shell task-detail-shell maintenance-detail"><SavedBanner value={saved} />
-    <header className="page-header detail-header"><div><p className="eyebrow">{MAINTENANCE_CATEGORY_LABELS[issue.category]} maintenance</p><h1>{task.title}</h1><div className="header-pills"><TaskStatusPill status={task.status} /><TaskPriorityPill priority={task.priority} /><span className={`active-pill severity-${issue.severity}`}>{MAINTENANCE_SEVERITY_LABELS[issue.severity]}</span>{issue.operational_impact === "out_of_service" && <span className="active-pill is-overdue">Out of service</span>}</div></div><Link className="button button-quiet" href="/maintenance">Back to queue</Link></header>
-    {issue.category === "safety" && <section className="notice notice-error" role="alert"><strong>Safety-related report</strong><p>Keep people away from the affected area and follow the property’s established emergency and escalation procedures. This record does not replace professional safety assessment.</p></section>}
-    {rejection && <section className="notice notice-error rework-notice" role="alert"><strong>Rework requested</strong><p>{rejection.body}</p></section>}
-    <div className="task-detail-grid"><div className="task-main-column">
-      <section className="panel task-summary-card"><div><span>Location</span><strong>{task.apartment?.name ?? issue.location_description}</strong></div><div><span>Operational impact</span><strong>{MAINTENANCE_IMPACT_LABELS[issue.operational_impact]}</strong></div><div><span>Assigned worker</span><strong>{task.assignee ? `${task.assignee.first_name} ${task.assignee.last_name}` : "Unassigned"}</strong></div><div><span>Reported</span><strong>{issue.reporterName} · {new Date(issue.reported_at).toLocaleString("en-GB")}</strong></div>{issue.sourceHousekeepingTaskId && <div><span>Reported from</span><strong><Link href={`/housekeeping/${issue.sourceHousekeepingTaskId}`}>Housekeeping job</Link></strong></div>}<div className="task-instructions"><span>Reported problem</span><p>{task.instructions}</p>{issue.location_description && task.apartment && <><span>Location detail</span><p>{issue.location_description}</p></>}</div></section>
-      {canManage && !["completed", "cancelled"].includes(task.status) && <section className="panel task-section"><div className="panel-header"><div><p className="eyebrow">Triage controls</p><h2>Assignment and impact</h2></div></div><form className="form-grid" action={updateMaintenanceIssueAction.bind(null, task.id)}><div className="field-group"><label htmlFor="category">Category</label><select id="category" name="category" defaultValue={issue.category}>{MAINTENANCE_CATEGORIES.map((value) => <option key={value} value={value}>{MAINTENANCE_CATEGORY_LABELS[value]}</option>)}</select></div><div className="field-group"><label htmlFor="severity">Severity</label><select id="severity" name="severity" defaultValue={issue.severity}>{MAINTENANCE_SEVERITIES.map((value) => <option key={value} value={value}>{MAINTENANCE_SEVERITY_LABELS[value]}</option>)}</select></div><div className="field-group"><label htmlFor="operational_impact">Impact</label><select id="operational_impact" name="operational_impact" defaultValue={issue.operational_impact}>{MAINTENANCE_IMPACTS.map((value) => <option key={value} value={value}>{MAINTENANCE_IMPACT_LABELS[value]}</option>)}</select></div><div className="field-group"><label htmlFor="priority">Task priority</label><select id="priority" name="priority" defaultValue={task.priority}>{TASK_PRIORITIES.map((value) => <option key={value} value={value}>{TASK_PRIORITY_LABELS[value]}</option>)}</select></div><div className="field-group"><label htmlFor="assigned_employee_id">Worker</label><select id="assigned_employee_id" name="assigned_employee_id" defaultValue={task.assigned_employee_id ?? ""}><option value="">Unassigned</option>{options.workers.map((worker) => <option key={worker.id} value={worker.id}>{worker.first_name} {worker.last_name}</option>)}</select></div><div className="field-group"><label htmlFor="due_at">Due</label><input id="due_at" name="due_at" type="datetime-local" defaultValue={localDateTime(task.due_at)} /></div><div className="form-actions field-span"><SubmitButton>Update maintenance issue</SubmitButton></div></form></section>}
-      <section className="panel task-section"><div className="panel-header"><div><p className="eyebrow">Repair record</p><h2>Diagnosis and resolution</h2></div></div>{canRecordWork ? <MaintenanceWorkForm issue={issue} /> : <div className="maintenance-notes"><div><strong>Diagnostic notes</strong><p>{issue.diagnostic_notes || "No diagnosis recorded."}</p></div><div><strong>Work performed</strong><p>{issue.work_performed || "No repair work recorded."}</p></div><div><strong>Parts / materials</strong><p>{issue.parts_notes || "No parts recorded."}</p></div><div><strong>Resolution summary</strong><p>{issue.resolution_summary || "No resolution recorded."}</p></div></div>}</section>
-      <section className="panel task-section"><div className="panel-header"><div><p className="eyebrow">Private evidence</p><h2>Maintenance photos</h2></div><span>{repairPhotos} repaired-condition</span></div><div className="attachment-list">{task.attachments.length === 0 && <p className="section-empty">No maintenance photos yet.</p>}{task.attachments.map((attachment) => <div key={attachment.id}><div><strong>{attachment.file_name}</strong><small>{attachment.maintenance_context ? MAINTENANCE_PHOTO_CONTEXT_LABELS[attachment.maintenance_context] : "Other"} · {new Date(attachment.created_at).toLocaleString("en-GB")}</small></div>{attachment.signedUrl && <a className="button button-secondary" href={attachment.signedUrl} target="_blank" rel="noreferrer">View image</a>}{(canManage || attachment.uploader_user_id === user.id) && <form action={deleteTaskAttachmentAction.bind(null, task.id, attachment.id)}><ConfirmSubmitButton className="text-button text-danger" confirmMessage="Permanently remove this image?">Remove</ConfirmSubmitButton></form>}</div>)}</div>{!["completed", "cancelled"].includes(task.status) && <AttachmentForm taskId={task.id} maintenance maintenanceReporter={!canManage && !isAssignedWorker} />}{(issue.operational_impact === "out_of_service" || issue.severity === "critical") && <p className="section-help">Repaired-condition evidence is required before manager verification.</p>}</section>
-      <section className="panel task-section"><div className="panel-header"><div><p className="eyebrow">Coordination</p><h2>Comments</h2></div><span>{task.comments.length}</span></div><div className="comment-list">{task.comments.length === 0 && <p className="section-empty">No comments yet.</p>}{task.comments.map((comment) => <article key={comment.id}><div><strong>{comment.authorName}</strong><time>{new Date(comment.created_at).toLocaleString("en-GB")}</time></div><p>{comment.body}</p></article>)}</div>{!["completed", "cancelled"].includes(task.status) && <CommentForm taskId={task.id} />}</section>
-    </div><aside className="task-side-column"><section className="panel workflow-panel"><p className="eyebrow">Controlled workflow</p><h2>{canManage ? "Verification actions" : isAssignedWorker ? "Your next action" : "Issue progress"}</h2><div className="workflow-track"><span className={task.status === "todo" || task.status === "rejected" ? "is-current" : ""}>To do</span><span className={task.status === "in_progress" ? "is-current" : ""}>Repair</span><span className={task.status === "review" ? "is-current" : ""}>Verification</span><span className={task.status === "completed" ? "is-current" : ""}>Closed</span></div>{transitions.length === 0 ? <p className="section-empty">No workflow actions are available to you in this state.</p> : transitions.map((status) => { const action = transitionMaintenanceAction.bind(null, task.id, status); if (status === "rejected") return <form className="transition-form" action={action} key={status}><div className="field-group"><label htmlFor="rejection-note">Actionable rework reason</label><textarea id="rejection-note" name="note" required rows={4} /></div><SubmitButton className="button button-danger">Reject for rework</SubmitButton></form>; return <form action={action} key={status}>{status === "cancelled" ? <ConfirmSubmitButton className="button button-danger button-full" confirmMessage="Cancel this maintenance issue? Apartment state will be recalculated safely.">Cancel issue</ConfirmSubmitButton> : <SubmitButton className="button button-primary button-full">{status === "in_progress" && task.status === "rejected" ? "Resume rework" : ACTION_LABELS[status]}</SubmitButton>}</form>; })}</section>
-      <section className="panel task-section activity-panel"><div className="panel-header"><div><p className="eyebrow">Maintenance history</p><h2>Activity</h2></div></div><ol className="activity-list">{task.activity.map((event) => <li key={event.id}><span className="activity-dot" /><div><strong>{TASK_ACTIVITY_LABELS[event.event_type]}</strong><p>{event.actorName}</p><time>{new Date(event.created_at).toLocaleString("en-GB")}</time></div></li>)}</ol>{issue.verified_at && <p className="section-help">Verified {new Date(issue.verified_at).toLocaleString("en-GB")}.</p>}</section>
-    </aside></div>
-  </div>;
+  const rejection =
+    task.status === "rejected" ? [...task.comments].reverse().find((comment) => comment.body.trim()) : undefined;
+  const repairPhotos = task.attachments.filter((item) => item.maintenance_context === "repaired_condition").length;
+  const currentStep = WORKFLOW_STEPS.findIndex((step) => step.match.includes(task.status));
+  const primary = transitions.filter((status) => !SECONDARY.includes(status) && status !== "rejected");
+  const secondary = transitions.filter((status) => SECONDARY.includes(status));
+  const rejectAvailable = transitions.includes("rejected");
+  const blocking = issue.operational_impact === "out_of_service" && !["completed", "cancelled"].includes(task.status);
+  const location = task.apartment?.name ?? issue.location_description ?? "Internal location";
+  const dueLabel = task.due_at
+    ? new Date(task.due_at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+    : null;
+
+  function transitionForm(status: TaskStatus, tone: "primary" | "secondary") {
+    const action = transitionMaintenanceAction.bind(null, task.id, status);
+    if (status === "cancelled") {
+      return (
+        <form action={action} key={status}>
+          <ConfirmSubmitButton
+            className="button button-danger button-full"
+            confirmMessage="Cancel this maintenance issue? Apartment state will be recalculated safely."
+          >
+            Cancel issue
+          </ConfirmSubmitButton>
+        </form>
+      );
+    }
+    return (
+      <form action={action} key={status}>
+        <SubmitButton className={`button button-${tone} button-full`}>
+          {status === "in_progress" && task.status === "rejected" ? "Resume rework" : ACTION_LABELS[status]}
+        </SubmitButton>
+      </form>
+    );
+  }
+
+  return (
+    <div className="page-shell detail-shell maintenance-detail">
+      <SavedBanner value={saved} />
+
+      <header className="page-header detail-header">
+        <div>
+          <p className="eyebrow">{MAINTENANCE_CATEGORY_LABELS[issue.category]} maintenance</p>
+          <h1>{task.title}</h1>
+          <div className="detail-flags">
+            <TaskStatusPill status={task.status} />
+            <span className={`severity-flag severity-${issue.severity}`}>
+              {MAINTENANCE_SEVERITY_LABELS[issue.severity]}
+            </span>
+            {issue.operational_impact !== "none" && (
+              <span className={`impact-flag impact-${issue.operational_impact}`}>
+                {MAINTENANCE_IMPACT_LABELS[issue.operational_impact]}
+              </span>
+            )}
+            {task.priority === "urgent" && <TaskPriorityPill priority={task.priority} />}
+          </div>
+        </div>
+        <Link className="button button-quiet" href="/maintenance">
+          Back to queue
+        </Link>
+      </header>
+
+      {blocking && (
+        <section className="oos-banner" role="status">
+          <strong>Out of service</strong>
+          <span>
+            {location} is unavailable while this issue remains open. It is restored only after the last blocking
+            issue is verified and closed.
+          </span>
+        </section>
+      )}
+
+      {issue.category === "safety" && (
+        <section className="notice notice-error" role="alert">
+          <strong>Safety-related report</strong>
+          <p>
+            Keep people away from the affected area and follow the property’s established emergency and escalation
+            procedures. This record does not replace professional safety assessment.
+          </p>
+        </section>
+      )}
+
+      {rejection && (
+        <section className="notice notice-error rework-notice" role="alert">
+          <strong>Rework requested</strong>
+          <p>{rejection.body}</p>
+        </section>
+      )}
+
+      {/* Worker-first block: what, where, how bad, when, and the next action. */}
+      <section className="action-card is-focus">
+        <div className="action-headline">
+          <span className="object">{location}</span>
+          <span className="detail">
+            {task.title}
+            {task.assignee ? ` · ${task.assignee.first_name} ${task.assignee.last_name}` : " · Unassigned"}
+          </span>
+        </div>
+        <div className="detail-flags">
+          <span className={`severity-flag severity-${issue.severity}`}>
+            {MAINTENANCE_SEVERITY_LABELS[issue.severity]}
+          </span>
+          {issue.operational_impact !== "none" && (
+            <span className={`impact-flag impact-${issue.operational_impact}`}>
+              {MAINTENANCE_IMPACT_LABELS[issue.operational_impact]}
+            </span>
+          )}
+          {dueLabel && (
+            <span className={task.overdue ? "action-due is-overdue" : "action-due"}>
+              {task.overdue ? "Overdue" : "Due"} {dueLabel}
+            </span>
+          )}
+        </div>
+        {primary.length === 0 ? (
+          <p className="section-empty">No workflow actions are available to you in this state.</p>
+        ) : (
+          <div className="workflow-actions-stack">{primary.map((status) => transitionForm(status, "primary"))}</div>
+        )}
+      </section>
+
+      <div className="workflow-grid">
+        <div className="workflow-main">
+          <section className="panel">
+            <SectionHead eyebrow="Issue summary" title="Reported problem" />
+            <dl className="fact-grid">
+              <div>
+                <dt>Location</dt>
+                <dd>{location}</dd>
+              </div>
+              <div>
+                <dt>Operational impact</dt>
+                <dd className={blocking ? "is-alert" : ""}>{MAINTENANCE_IMPACT_LABELS[issue.operational_impact]}</dd>
+              </div>
+              <div>
+                <dt>Assigned worker</dt>
+                <dd>{task.assignee ? `${task.assignee.first_name} ${task.assignee.last_name}` : "Unassigned"}</dd>
+              </div>
+              <div>
+                <dt>Reported</dt>
+                <dd>
+                  {issue.reporterName} · {new Date(issue.reported_at).toLocaleString("en-GB")}
+                </dd>
+              </div>
+              {issue.sourceHousekeepingTaskId && (
+                <div>
+                  <dt>Reported from</dt>
+                  <dd>
+                    <Link href={`/housekeeping/${issue.sourceHousekeepingTaskId}`}>Housekeeping job</Link>
+                  </dd>
+                </div>
+              )}
+              <div className="fact-block">
+                <span className="fact-key">Reported problem</span>
+                <p>{task.instructions}</p>
+              </div>
+              {issue.location_description && task.apartment && (
+                <div className="fact-block">
+                  <span className="fact-key">Location detail</span>
+                  <p>{issue.location_description}</p>
+                </div>
+              )}
+            </dl>
+          </section>
+
+          <section className="panel">
+            <SectionHead eyebrow="Repair record" title="Diagnosis and resolution" />
+            {canRecordWork ? (
+              <MaintenanceWorkForm issue={issue} />
+            ) : (
+              <dl className="fact-grid">
+                <div className="fact-block">
+                  <span className="fact-key">Diagnostic notes</span>
+                  <p>{issue.diagnostic_notes || "No diagnosis recorded."}</p>
+                </div>
+                <div className="fact-block">
+                  <span className="fact-key">Work performed</span>
+                  <p>{issue.work_performed || "No repair work recorded."}</p>
+                </div>
+                <div className="fact-block">
+                  <span className="fact-key">Parts / materials</span>
+                  <p>{issue.parts_notes || "No parts recorded."}</p>
+                </div>
+                <div className="fact-block">
+                  <span className="fact-key">Resolution summary</span>
+                  <p>{issue.resolution_summary || "No resolution recorded."}</p>
+                </div>
+              </dl>
+            )}
+          </section>
+
+          <section className="panel">
+            <SectionHead eyebrow="Private evidence" title="Maintenance photos" meta={`${repairPhotos} repaired-condition`} />
+            <EvidenceList
+              attachments={task.attachments}
+              canRemove={(attachment) => canManage || attachment.uploader_user_id === user.id}
+              contextLabel={(attachment) =>
+                attachment.maintenance_context ? MAINTENANCE_PHOTO_CONTEXT_LABELS[attachment.maintenance_context] : "Other"
+              }
+              emptyMessage="No maintenance photos yet."
+              removeAction={(attachmentId) => deleteTaskAttachmentAction.bind(null, task.id, attachmentId)}
+            />
+            {!["completed", "cancelled"].includes(task.status) && (
+              <AttachmentForm maintenance maintenanceReporter={!canManage && !isAssignedWorker} taskId={task.id} />
+            )}
+            {(issue.operational_impact === "out_of_service" || issue.severity === "critical") && (
+              <p className="section-help">Repaired-condition evidence is required before manager verification.</p>
+            )}
+          </section>
+
+          <section className="panel">
+            <SectionHead eyebrow="Coordination" title="Comments" meta={String(task.comments.length)} />
+            <div className="comment-list">
+              {task.comments.length === 0 && <p className="section-empty">No comments yet.</p>}
+              {task.comments.map((comment) => (
+                <article key={comment.id}>
+                  <div>
+                    <strong>{comment.authorName}</strong>
+                    <time>{new Date(comment.created_at).toLocaleString("en-GB")}</time>
+                  </div>
+                  <p>{comment.body}</p>
+                </article>
+              ))}
+            </div>
+            {!["completed", "cancelled"].includes(task.status) && <CommentForm taskId={task.id} />}
+          </section>
+        </div>
+
+        <aside className="workflow-side">
+          <section className="panel">
+            <SectionHead
+              eyebrow="Controlled workflow"
+              title={canManage ? "Verification actions" : isAssignedWorker ? "Your next action" : "Issue progress"}
+            />
+            <div className="workflow-rail" aria-hidden="true">
+              {WORKFLOW_STEPS.map((step, index) => (
+                <span
+                  className={`workflow-step${index === currentStep ? " is-current" : index < currentStep ? " is-done" : ""}`}
+                  key={step.label}
+                >
+                  <span className="bar" />
+                  <span className="label">{step.label}</span>
+                </span>
+              ))}
+            </div>
+            <p className="section-help">
+              Current status: <strong>{WORKFLOW_STEPS[currentStep]?.label ?? "Closed"}</strong>
+            </p>
+            {transitions.length === 0 ? (
+              <p className="section-empty">No workflow actions are available to you in this state.</p>
+            ) : (
+              <>
+                {rejectAvailable && (
+                  <form
+                    action={transitionMaintenanceAction.bind(null, task.id, "rejected")}
+                    className="transition-form workflow-secondary"
+                  >
+                    <div className="field-group">
+                      <label htmlFor="rejection-note">Actionable rework reason</label>
+                      <textarea id="rejection-note" name="note" required rows={3} />
+                    </div>
+                    <SubmitButton className="button button-danger button-full">Reject for rework</SubmitButton>
+                  </form>
+                )}
+                {secondary.length > 0 && (
+                  <div className="workflow-secondary">
+                    <p className="eyebrow">Other actions</p>
+                    {secondary.map((status) => transitionForm(status, "secondary"))}
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          {canManage && !["completed", "cancelled"].includes(task.status) && (
+            <section className="panel">
+              <SectionHead eyebrow="Triage controls" title="Assignment and impact" />
+              <form action={updateMaintenanceIssueAction.bind(null, task.id)} className="compact-form">
+                <div className="field-group">
+                  <label htmlFor="category">Category</label>
+                  <select defaultValue={issue.category} id="category" name="category">
+                    {MAINTENANCE_CATEGORIES.map((value) => (
+                      <option key={value} value={value}>
+                        {MAINTENANCE_CATEGORY_LABELS[value]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field-group">
+                  <label htmlFor="severity">Severity</label>
+                  <select defaultValue={issue.severity} id="severity" name="severity">
+                    {MAINTENANCE_SEVERITIES.map((value) => (
+                      <option key={value} value={value}>
+                        {MAINTENANCE_SEVERITY_LABELS[value]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field-group">
+                  <label htmlFor="operational_impact">Impact</label>
+                  <select defaultValue={issue.operational_impact} id="operational_impact" name="operational_impact">
+                    {MAINTENANCE_IMPACTS.map((value) => (
+                      <option key={value} value={value}>
+                        {MAINTENANCE_IMPACT_LABELS[value]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field-group">
+                  <label htmlFor="priority">Task priority</label>
+                  <select defaultValue={task.priority} id="priority" name="priority">
+                    {TASK_PRIORITIES.map((value) => (
+                      <option key={value} value={value}>
+                        {TASK_PRIORITY_LABELS[value]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field-group">
+                  <label htmlFor="assigned_employee_id">Worker</label>
+                  <select defaultValue={task.assigned_employee_id ?? ""} id="assigned_employee_id" name="assigned_employee_id">
+                    <option value="">Unassigned</option>
+                    {options.workers.map((worker) => (
+                      <option key={worker.id} value={worker.id}>
+                        {worker.first_name} {worker.last_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field-group">
+                  <label htmlFor="due_at">Due</label>
+                  <input defaultValue={localDateTime(task.due_at)} id="due_at" name="due_at" type="datetime-local" />
+                </div>
+                <SubmitButton>Update maintenance issue</SubmitButton>
+              </form>
+            </section>
+          )}
+
+          <section className="panel">
+            <SectionHead eyebrow="Maintenance history" title="Activity" />
+            <ActivityTimeline events={task.activity} />
+            {issue.verified_at && (
+              <p className="section-help">Verified {new Date(issue.verified_at).toLocaleString("en-GB")}.</p>
+            )}
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
 }

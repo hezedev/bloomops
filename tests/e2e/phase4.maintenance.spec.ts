@@ -32,7 +32,7 @@ test.describe.serial("Phase 4 maintenance", () => {
   test("manager triages an out-of-service issue on desktop", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 }); await login(page, accounts.manager);
     await page.goto("/planned/maintenance"); await expect(page).toHaveURL("/maintenance");
-    await page.goto("/maintenance"); await expect(page.getByRole("heading", { name: "Maintenance queue" })).toBeVisible();
+    await page.goto("/maintenance"); await expect(page.getByRole("heading", { name: "Maintenance", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Maintenance workload" })).toBeVisible();
     await page.getByRole("link", { name: "+ Report issue" }).click();
     await page.getByLabel("Issue title").fill("P4 bathroom supply leak");

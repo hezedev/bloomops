@@ -12,10 +12,10 @@ import {
 import { SavedBanner } from "@/components/saved-banner";
 import { AddChecklistItemForm, AttachmentForm, CommentForm } from "@/components/task-interactions";
 import { TaskPriorityPill, TaskStatusPill } from "@/components/task-status";
+import { ActivityTimeline, ChecklistProgress, EvidenceList, SectionHead } from "@/components/workflow-ui";
 import { ConfirmSubmitButton, SubmitButton } from "@/components/submit-button";
 import { requireActiveUser } from "@/lib/auth/dal";
 import { canManageOperations } from "@/lib/domain/authorization";
-import { TASK_ACTIVITY_LABELS } from "@/lib/domain/constants";
 import { allowedTaskTransitions } from "@/lib/domain/task-lifecycle";
 import { getTaskDetail } from "@/lib/data/tasks";
 import { isHousekeepingTask } from "@/lib/data/housekeeping";
@@ -32,6 +32,16 @@ const TRANSITION_LABELS: Record<TaskStatus, string> = {
   rejected: "Reject work",
   cancelled: "Cancel task",
 };
+
+/** Transitions that must read as secondary or destructive, never as the primary act. */
+const SECONDARY: readonly TaskStatus[] = ["todo", "rejected", "cancelled"];
+
+const WORKFLOW_STEPS: Array<{ label: string; match: TaskStatus[] }> = [
+  { label: "To do", match: ["todo", "rejected"] },
+  { label: "In progress", match: ["in_progress"] },
+  { label: "Review", match: ["review"] },
+  { label: "Completed", match: ["completed"] },
+];
 
 export default async function TaskDetailPage({
   params,
@@ -50,96 +60,256 @@ export default async function TaskDetailPage({
   const saved = typeof query.saved === "string" ? query.saved : undefined;
   const canEditStructure = canManage && (task.status === "todo" || task.status === "rejected");
   const canCheck = task.status === "in_progress";
+  const currentStep = WORKFLOW_STEPS.findIndex((step) => step.match.includes(task.status));
+  const primary = transitions.filter((status) => !SECONDARY.includes(status));
+  const secondary = transitions.filter((status) => SECONDARY.includes(status));
+  const done = task.checklist.filter((item) => item.is_completed).length;
+  const dueLabel = task.due_at
+    ? new Date(task.due_at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+    : null;
+
+  function transitionButton(status: TaskStatus, tone: "primary" | "secondary") {
+    const action = transitionTaskAction.bind(null, task.id, status);
+    if (status === "rejected") {
+      return (
+        <form action={action} className="transition-form" key={status}>
+          <div className="field-group">
+            <label htmlFor="rejection-note">Rejection reason</label>
+            <textarea id="rejection-note" name="note" placeholder="Explain what must be corrected." required rows={3} />
+          </div>
+          <SubmitButton className="button button-danger button-full">Reject work</SubmitButton>
+        </form>
+      );
+    }
+    if (status === "cancelled") {
+      return (
+        <form action={action} key={status}>
+          <ConfirmSubmitButton
+            className="button button-danger button-full"
+            confirmMessage="Cancel this task? Its activity history will remain."
+          >
+            {TRANSITION_LABELS[status]}
+          </ConfirmSubmitButton>
+        </form>
+      );
+    }
+    return (
+      <form action={action} key={status}>
+        <SubmitButton className={`button button-${tone} button-full`}>
+          {status === "in_progress" && task.status === "rejected" ? "Resume work" : TRANSITION_LABELS[status]}
+        </SubmitButton>
+      </form>
+    );
+  }
 
   return (
-    <div className="page-shell task-detail-shell">
+    <div className="page-shell detail-shell">
       <SavedBanner value={saved} />
+
       <header className="page-header detail-header">
         <div>
           <p className="eyebrow">{canManage ? "Task management" : "Assigned work"}</p>
           <h1>{task.title}</h1>
-          <div className="header-pills"><TaskStatusPill status={task.status} /><TaskPriorityPill priority={task.priority} />{task.overdue && <span className="active-pill is-overdue">Overdue</span>}</div>
+          <div className="detail-flags">
+            <TaskStatusPill status={task.status} />
+            <TaskPriorityPill priority={task.priority} />
+            {task.overdue && <span className="active-pill is-overdue">Overdue</span>}
+          </div>
         </div>
-        {canManage && !["completed", "cancelled"].includes(task.status) && <Link className="button button-secondary" href={`/tasks/${task.id}/edit`}>Edit / reassign</Link>}
+        <div className="header-actions">
+          <Link className="button button-quiet" href="/tasks">
+            Back to tasks
+          </Link>
+          {canManage && !["completed", "cancelled"].includes(task.status) && (
+            <Link className="button button-secondary" href={`/tasks/${task.id}/edit`}>
+              Edit / reassign
+            </Link>
+          )}
+        </div>
       </header>
 
-      <div className="task-detail-grid">
-        <div className="task-main-column">
-          <section className="panel task-summary-card">
-            <div><span>Type</span><strong>{task.task_type}</strong></div>
-            <div><span>Apartment</span><strong>{task.apartment?.name ?? "Not associated"}</strong></div>
-            <div><span>Assigned to</span><strong>{task.assignee ? `${task.assignee.first_name} ${task.assignee.last_name}` : "Unassigned"}</strong></div>
-            <div><span>Due</span><strong className={task.overdue ? "text-overdue" : ""}>{task.due_at ? new Date(task.due_at).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" }) : "No due date"}</strong></div>
-            <div className="task-instructions"><span>Instructions</span><p>{task.instructions || "No instructions were provided."}</p></div>
+      {/* Worker-first block: what, where, when, and the one action to take now. */}
+      <section className="action-card is-focus">
+        <div className="action-headline">
+          <span className="object">{task.title}</span>
+          <span className="detail">
+            {task.apartment?.name ? `${task.apartment.name} · ` : ""}
+            {task.task_type}
+            {task.assignee ? ` · ${task.assignee.first_name} ${task.assignee.last_name}` : " · Unassigned"}
+          </span>
+        </div>
+        <div className="detail-flags">
+          <TaskStatusPill status={task.status} />
+          {(task.priority === "high" || task.priority === "urgent") && <TaskPriorityPill priority={task.priority} />}
+          <span className={task.overdue ? "action-due is-overdue" : "action-due"}>
+            {dueLabel ? `${task.overdue ? "Overdue" : "Due"} ${dueLabel}` : "No due date"}
+          </span>
+        </div>
+        {primary.length === 0 ? (
+          <p className="section-empty">No further actions are available in this state.</p>
+        ) : (
+          <div className="workflow-actions-stack">{primary.map((status) => transitionButton(status, "primary"))}</div>
+        )}
+      </section>
+
+      <div className="workflow-grid">
+        <div className="workflow-main">
+          <section className="panel">
+            <SectionHead eyebrow="Summary" title="Task details" />
+            <dl className="fact-grid">
+              <div>
+                <dt>Type</dt>
+                <dd>{task.task_type}</dd>
+              </div>
+              <div>
+                <dt>Apartment</dt>
+                <dd>{task.apartment?.name ?? "Not associated"}</dd>
+              </div>
+              <div>
+                <dt>Assigned to</dt>
+                <dd>{task.assignee ? `${task.assignee.first_name} ${task.assignee.last_name}` : "Unassigned"}</dd>
+              </div>
+              <div>
+                <dt>Due</dt>
+                <dd className={task.overdue ? "is-alert" : ""}>
+                  {task.due_at
+                    ? new Date(task.due_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+                    : "No due date"}
+                </dd>
+              </div>
+              <div className="fact-block">
+                <span className="fact-key">Instructions</span>
+                <p>{task.instructions || "No instructions were provided."}</p>
+              </div>
+            </dl>
           </section>
 
-          <section className="panel task-section">
-            <div className="panel-header"><div><p className="eyebrow">Work steps</p><h2>Checklist</h2></div><span>{task.checklist.filter((item) => item.is_completed).length}/{task.checklist.length} complete</span></div>
-            {task.checklist.length === 0 ? <p className="section-empty">No checklist items are required for this task.</p> : (
-              <div className="checklist-list">
-                {task.checklist.map((item) => {
-                  const toggleAction = setChecklistItemAction.bind(null, task.id, item.id, !item.is_completed);
-                  const deleteAction = deleteChecklistItemAction.bind(null, task.id, item.id);
-                  return (
+          <section className="panel">
+            <SectionHead eyebrow="Work steps" title="Checklist" meta={`${done}/${task.checklist.length}`} />
+            {task.checklist.length === 0 ? (
+              <p className="section-empty">No checklist items are required for this task.</p>
+            ) : (
+              <>
+                <ChecklistProgress completed={done} total={task.checklist.length} />
+                <div className="checklist-list">
+                  {task.checklist.map((item) => (
                     <div className={item.is_completed ? "checklist-row is-complete" : "checklist-row"} key={item.id}>
-                      <form action={toggleAction}><button className="check-button" type="submit" disabled={!canCheck} aria-label={`${item.is_completed ? "Reopen" : "Complete"} ${item.description}`}>{item.is_completed ? "✓" : ""}</button></form>
-                      <span>{item.description}{!item.is_required && <small>Optional</small>}</span>
-                      {canEditStructure && <form action={deleteAction}><ConfirmSubmitButton className="text-button text-danger" confirmMessage="Remove this checklist item?">Remove</ConfirmSubmitButton></form>}
+                      <form action={setChecklistItemAction.bind(null, task.id, item.id, !item.is_completed)}>
+                        <button
+                          aria-label={`${item.is_completed ? "Reopen" : "Complete"} ${item.description}`}
+                          className="check-button"
+                          disabled={!canCheck}
+                          type="submit"
+                        >
+                          {item.is_completed ? "✓" : ""}
+                        </button>
+                      </form>
+                      <span>
+                        {item.description}
+                        {!item.is_required && <small>Optional</small>}
+                      </span>
+                      {canEditStructure && (
+                        <form action={deleteChecklistItemAction.bind(null, task.id, item.id)}>
+                          <ConfirmSubmitButton className="text-button text-danger" confirmMessage="Remove this checklist item?">
+                            Remove
+                          </ConfirmSubmitButton>
+                        </form>
+                      )}
                     </div>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              </>
             )}
             {canEditStructure && <AddChecklistItemForm taskId={task.id} />}
-            {!canCheck && task.checklist.length > 0 && <p className="section-help">Checklist completion is available only while the task is in progress.</p>}
+            {!canCheck && task.checklist.length > 0 && (
+              <p className="section-help">Checklist completion is available only while the task is in progress.</p>
+            )}
           </section>
 
-          <section className="panel task-section">
-            <div className="panel-header"><div><p className="eyebrow">Collaboration</p><h2>Comments</h2></div><span>{task.comments.length}</span></div>
+          <section className="panel">
+            <SectionHead eyebrow="Private evidence" title="Images" meta={String(task.attachments.length)} />
+            <EvidenceList
+              attachments={task.attachments}
+              canRemove={(attachment) => canManage || attachment.uploader_user_id === user.id}
+              removeAction={(attachmentId) => deleteTaskAttachmentAction.bind(null, task.id, attachmentId)}
+            />
+            <AttachmentForm taskId={task.id} />
+          </section>
+
+          <section className="panel">
+            <SectionHead eyebrow="Coordination" title="Comments" meta={String(task.comments.length)} />
             <div className="comment-list">
               {task.comments.length === 0 && <p className="section-empty">No comments yet.</p>}
-              {task.comments.map((comment) => <article key={comment.id}><div><strong>{comment.authorName}</strong><time>{new Date(comment.created_at).toLocaleString("en-GB")}</time></div><p>{comment.body}</p></article>)}
+              {task.comments.map((comment) => (
+                <article key={comment.id}>
+                  <div>
+                    <strong>{comment.authorName}</strong>
+                    <time>{new Date(comment.created_at).toLocaleString("en-GB")}</time>
+                  </div>
+                  <p>{comment.body}</p>
+                </article>
+              ))}
             </div>
             <CommentForm taskId={task.id} />
           </section>
-
-          <section className="panel task-section">
-            <div className="panel-header"><div><p className="eyebrow">Private evidence</p><h2>Images</h2></div><span>{task.attachments.length}</span></div>
-            <div className="attachment-list">
-              {task.attachments.length === 0 && <p className="section-empty">No images attached.</p>}
-              {task.attachments.map((attachment) => {
-                const removeAction = deleteTaskAttachmentAction.bind(null, task.id, attachment.id);
-                return <div key={attachment.id}><div><strong>{attachment.file_name}</strong><small>{Math.ceil(attachment.size_bytes / 1024)} KB · {new Date(attachment.created_at).toLocaleString("en-GB")}</small></div>{attachment.signedUrl && <a className="button button-secondary" href={attachment.signedUrl} target="_blank" rel="noreferrer">View image</a>}{(canManage || attachment.uploader_user_id === user.id) && <form action={removeAction}><ConfirmSubmitButton className="text-button text-danger" confirmMessage="Permanently remove this task image?">Remove</ConfirmSubmitButton></form>}</div>;
-              })}
-            </div>
-            <AttachmentForm taskId={task.id} />
-          </section>
         </div>
 
-        <aside className="task-side-column">
-          <section className="panel workflow-panel">
-            <p className="eyebrow">Current workflow</p>
-            <h2>{canManage ? "Management actions" : "Your next action"}</h2>
-            {transitions.length === 0 ? <p className="section-empty">No further actions are available in this state.</p> : transitions.map((status) => {
-              const action = transitionTaskAction.bind(null, task.id, status);
-              if (status === "rejected") return <form className="transition-form" action={action} key={status}><div className="field-group"><label htmlFor="rejection-note">Rejection reason</label><textarea id="rejection-note" name="note" rows={3} required placeholder="Explain what must be corrected." /></div><SubmitButton className="button button-danger">Reject work</SubmitButton></form>;
-              return <form action={action} key={status}>{status === "cancelled" ? <ConfirmSubmitButton className="button button-danger button-full" confirmMessage="Cancel this task? Its activity history will remain.">{TRANSITION_LABELS[status]}</ConfirmSubmitButton> : <SubmitButton className="button button-primary button-full">{status === "in_progress" && task.status === "rejected" ? "Resume work" : TRANSITION_LABELS[status]}</SubmitButton>}</form>;
-            })}
+        <aside className="workflow-side">
+          <section className="panel">
+            <SectionHead eyebrow="Controlled workflow" title={canManage ? "Management actions" : "Your next action"} />
+            <div className="workflow-rail" aria-hidden="true">
+              {WORKFLOW_STEPS.map((step, index) => (
+                <span
+                  className={`workflow-step${index === currentStep ? " is-current" : index < currentStep ? " is-done" : ""}`}
+                  key={step.label}
+                >
+                  <span className="bar" />
+                  <span className="label">{step.label}</span>
+                </span>
+              ))}
+            </div>
+            <p className="section-help">
+              Current status: <strong>{WORKFLOW_STEPS[currentStep]?.label ?? "Closed"}</strong>
+            </p>
+
+            {/* The primary action lives in the action card above; this panel holds the
+                quieter alternatives so the same action never appears twice. */}
+            {secondary.length === 0 ? (
+              <p className="section-empty">No other actions are available in this state.</p>
+            ) : (
+              <div className="workflow-secondary">
+                <p className="eyebrow">Other actions</p>
+                {secondary.map((status) => transitionButton(status, "secondary"))}
+              </div>
+            )}
           </section>
 
-          <section className="panel task-section activity-panel">
-            <div className="panel-header"><div><p className="eyebrow">Immutable history</p><h2>Activity</h2></div></div>
-            <ol className="activity-list">
-              {task.activity.map((event) => <li key={event.id}><span className="activity-dot" /><div><strong>{TASK_ACTIVITY_LABELS[event.event_type]}</strong><p>{event.actorName}</p><time>{new Date(event.created_at).toLocaleString("en-GB")}</time></div></li>)}
-            </ol>
+          <section className="panel">
+            <SectionHead eyebrow="Immutable history" title="Activity" />
+            <ActivityTimeline events={task.activity} />
           </section>
         </aside>
       </div>
 
       {canManage && (["completed", "cancelled"].includes(task.status) || task.is_archived) && (
-        <section className="panel safeguard-panel task-archive-panel">
-          <div><p className="eyebrow">List visibility</p><h2>{task.is_archived ? "Restore this task" : "Archive this task"}</h2><p>{task.is_archived ? "The task will return to active task lists while retaining its complete history." : "The terminal task leaves active lists but remains available by direct link with its history intact."}</p></div>
-          <form action={setTaskArchivedAction.bind(null, task.id, !task.is_archived)}><ConfirmSubmitButton className="button button-secondary" confirmMessage={`${task.is_archived ? "Restore" : "Archive"} this task?`}>{task.is_archived ? "Restore task" : "Archive task"}</ConfirmSubmitButton></form>
+        <section className="panel archive-panel">
+          <div>
+            <p className="eyebrow">List visibility</p>
+            <h2>{task.is_archived ? "Restore this task" : "Archive this task"}</h2>
+            <p>
+              {task.is_archived
+                ? "The task will return to active task lists while retaining its complete history."
+                : "The terminal task leaves active lists but remains available by direct link with its history intact."}
+            </p>
+          </div>
+          <form action={setTaskArchivedAction.bind(null, task.id, !task.is_archived)}>
+            <ConfirmSubmitButton
+              className="button button-secondary"
+              confirmMessage={`${task.is_archived ? "Restore" : "Archive"} this task?`}
+            >
+              {task.is_archived ? "Restore task" : "Archive task"}
+            </ConfirmSubmitButton>
+          </form>
         </section>
       )}
     </div>

@@ -65,18 +65,18 @@ test.describe.serial("Phase 2 task management", () => {
     await expect(page.getByRole("heading", { name: "P2 Acceptance Task" })).toBeVisible();
     workflowTaskId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
     expect(workflowTaskId).toMatch(/^[0-9a-f-]{36}$/);
-    await expect(page.getByText("Elena Rossi")).toBeVisible();
+    await expect(page.getByText("Elena Rossi", { exact: true })).toBeVisible();
     await expect(page.getByText("2/2 complete")).not.toBeVisible();
 
     await page.getByRole("link", { name: "Edit / reassign" }).click();
     await page.getByLabel("Assignee").selectOption({ label: "Noah Huber · maintenance" });
     await page.getByLabel("Priority").selectOption("urgent");
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("Noah Huber")).toBeVisible();
+    await expect(page.getByText("Noah Huber", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Edit / reassign" }).click();
     await page.getByLabel("Assignee").selectOption({ label: "Elena Rossi · housekeeping" });
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("Elena Rossi")).toBeVisible();
+    await expect(page.getByText("Elena Rossi", { exact: true })).toBeVisible();
 
     await page.goto("/tasks?q=P2+Acceptance&priority=urgent");
     await expect(page.getByRole("link", { name: /P2 Acceptance Task/ })).toBeVisible();
@@ -89,7 +89,7 @@ test.describe.serial("Phase 2 task management", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page, accounts.housekeeping);
     await page.goto("/tasks");
-    await expect(page.getByRole("heading", { name: "My Tasks", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My tasks", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /P2 Acceptance Task/ })).toBeVisible();
     await page.getByRole("link", { name: /P2 Acceptance Task/ }).click();
     await expect(page.getByRole("heading", { name: "P2 Acceptance Task" })).toBeVisible();
@@ -173,6 +173,7 @@ test.describe.serial("Phase 2 task management", () => {
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Cancel task" }).click();
     await expect(page.getByText("Task cancelled.")).toBeVisible();
-    await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
+    // The status pill appears in both the page header and the action card.
+    await expect(page.getByText("Cancelled", { exact: true }).first()).toBeVisible();
   });
 });

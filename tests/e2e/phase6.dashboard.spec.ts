@@ -202,7 +202,7 @@ test.describe.serial("Phase 6 management dashboard", () => {
       .getByRole("link", { name: /Maintenance/ })
       .click();
     await expect(page).toHaveURL("/maintenance?impact=out_of_service");
-    await expect(page.getByRole("heading", { name: "Maintenance queue" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Maintenance", exact: true })).toBeVisible();
 
     await page.goto("/overview");
     await expect(page.getByRole("heading", { name: "Working now" })).toBeVisible();

@@ -179,8 +179,8 @@ test("manager can manage allowed records but protected identity fields reject ab
 });
 
 for (const restricted of [
-  { role: "Housekeeping", email: accounts.housekeeping, heading: "Helen Housekeeping", employeeEmail: "elena.rossi@example.test" },
-  { role: "Maintenance", email: accounts.maintenance, heading: "Mateo Maintenance", employeeEmail: "noah.huber@example.test" },
+  { role: "Housekeeping", email: accounts.housekeeping, heading: "Elena Rossi", employeeEmail: "elena.rossi@example.test" },
+  { role: "Maintenance", email: accounts.maintenance, heading: "Noah Huber", employeeEmail: "noah.huber@example.test" },
 ]) {
   test(`${restricted.role} receives read-only apartments and only their employee record`, async ({ page }) => {
     await login(page, restricted.email);

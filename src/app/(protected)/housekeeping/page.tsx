@@ -3,17 +3,46 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/empty-state";
-import { TaskPriorityPill, TaskStatusPill } from "@/components/task-status";
+import { TaskStatusPill } from "@/components/task-status";
+import { SectionHead } from "@/components/workflow-ui";
 import { requireActiveUser } from "@/lib/auth/dal";
 import { canManageOperations } from "@/lib/domain/authorization";
 import { CLEANING_TYPES, CLEANING_TYPE_LABELS, TASK_STATUSES, TASK_STATUS_LABELS } from "@/lib/domain/constants";
-import { cleanerWorkload, housekeepingMetrics, listHousekeepingJobs, listHousekeepingOptions } from "@/lib/data/housekeeping";
+import {
+  cleanerWorkload,
+  listHousekeepingJobs,
+  listHousekeepingOptions,
+  type HousekeepingJobSummary,
+} from "@/lib/data/housekeeping";
 import type { CleaningType, TaskStatus } from "@/types/database";
 
 export const metadata: Metadata = { title: "Housekeeping" };
 export const dynamic = "force-dynamic";
 type Query = { [key: string]: string | string[] | undefined };
-const one = (value: string | string[] | undefined) => typeof value === "string" ? value : undefined;
+const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
+
+const isOpen = (status: TaskStatus) => !["completed", "cancelled"].includes(status);
+
+/**
+ * Operational groups built from the canonical Phase 3 statuses. First match wins, so a
+ * job appears exactly once and no new lifecycle is invented.
+ */
+const GROUPS: Array<{ label: string; match: (job: HousekeepingJobSummary) => boolean }> = [
+  {
+    label: "Needs assignment",
+    match: (job) => isOpen(job.task.status) && !job.task.assigned_employee_id,
+  },
+  { label: "Rework requested", match: (job) => job.task.status === "rejected" },
+  { label: "To clean", match: (job) => job.task.status === "todo" },
+  { label: "Cleaning now", match: (job) => job.task.status === "in_progress" },
+  { label: "Waiting for inspection", match: (job) => job.task.status === "review" },
+  { label: "Ready", match: (job) => job.task.status === "completed" },
+];
+
+function timeLabel(value: string | null) {
+  if (!value) return null;
+  return new Date(value).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
 
 export default async function HousekeepingPage({ searchParams }: { searchParams: Promise<Query> }) {
   const [user, query] = await Promise.all([requireActiveUser(), searchParams]);
@@ -22,20 +51,276 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
   const rawStatus = one(query.status);
   const rawType = one(query.type);
   const filters = {
-    status: TASK_STATUSES.includes(rawStatus as TaskStatus) ? rawStatus as TaskStatus : undefined,
-    cleaningType: CLEANING_TYPES.includes(rawType as CleaningType) ? rawType as CleaningType : undefined,
+    status: TASK_STATUSES.includes(rawStatus as TaskStatus) ? (rawStatus as TaskStatus) : undefined,
+    cleaningType: CLEANING_TYPES.includes(rawType as CleaningType) ? (rawType as CleaningType) : undefined,
     apartment: one(query.apartment),
     cleaner: canManage ? one(query.cleaner) : undefined,
   };
-  const [jobs, allJobs, options] = await Promise.all([listHousekeepingJobs(filters), listHousekeepingJobs(), listHousekeepingOptions()]);
-  const metrics = await housekeepingMetrics(allJobs);
+  const [jobs, allJobs, options] = await Promise.all([
+    listHousekeepingJobs(filters),
+    listHousekeepingJobs(),
+    listHousekeepingOptions(),
+  ]);
   const workloads = canManage ? cleanerWorkload(allJobs, options.cleaners) : [];
+  const activeFilters = Object.values(filters).some(Boolean);
 
-  return <div className="page-shell">
-    <header className="page-header"><div><p className="eyebrow">Apartment readiness</p><h1>{canManage ? "Housekeeping queue" : "My cleaning queue"}</h1><p>{canManage ? "Assign, inspect, and track every apartment through a controlled cleaning workflow." : "A focused queue for starting, documenting, and submitting your assigned cleaning work."}</p></div>{canManage && <div className="header-actions"><Link className="button button-secondary" href="/housekeeping/templates">Checklist templates</Link><Link className="button button-primary" href="/housekeeping/new">+ Create cleaning job</Link></div>}</header>
-    <section className="task-mini-metrics" aria-label="Housekeeping summary"><Link href="/housekeeping?status=todo"><strong>{metrics.queued}</strong><span>Needs cleaning</span></Link><Link href="/housekeeping?status=in_progress"><strong>{metrics.cleaning}</strong><span>Cleaning now</span></Link><Link href="/housekeeping?status=review"><strong>{metrics.inspection}</strong><span>Awaiting inspection</span></Link><span><strong>{metrics.readyToday}</strong><span>Ready today</span></span></section>
-    {canManage && <section className="panel workload-panel"><div className="panel-header"><div><p className="eyebrow">Live capacity</p><h2>Cleaner workload</h2></div></div><div className="workload-grid">{workloads.map(({ cleaner, active, inspection }) => <div key={cleaner.id}><strong>{cleaner.first_name} {cleaner.last_name}</strong><span>{active} active · {inspection} in inspection</span></div>)}</div></section>}
-    <form className="task-filters panel" method="get"><div className="field-group"><label htmlFor="status">Status</label><select id="status" name="status" defaultValue={filters.status ?? ""}><option value="">All statuses</option>{TASK_STATUSES.map((status) => <option key={status} value={status}>{TASK_STATUS_LABELS[status]}</option>)}</select></div><div className="field-group"><label htmlFor="type">Cleaning type</label><select id="type" name="type" defaultValue={filters.cleaningType ?? ""}><option value="">All types</option>{CLEANING_TYPES.map((type) => <option key={type} value={type}>{CLEANING_TYPE_LABELS[type]}</option>)}</select></div>{canManage && <div className="field-group"><label htmlFor="cleaner">Cleaner</label><select id="cleaner" name="cleaner" defaultValue={filters.cleaner ?? ""}><option value="">All cleaners</option>{options.cleaners.map((cleaner) => <option key={cleaner.id} value={cleaner.id}>{cleaner.first_name} {cleaner.last_name}</option>)}</select></div>}<div className="field-group"><label htmlFor="apartment">Apartment</label><select id="apartment" name="apartment" defaultValue={filters.apartment ?? ""}><option value="">All apartments</option>{options.apartments.map((apartment) => <option key={apartment.id} value={apartment.id}>{apartment.name}</option>)}</select></div><div className="filter-actions"><button className="button button-primary" type="submit">Apply filters</button><Link className="button button-quiet" href="/housekeeping">Clear</Link></div></form>
-    {jobs.length === 0 ? <EmptyState eyebrow="Housekeeping" title={canManage ? "No cleaning work matches" : "No cleaning work assigned"} description={canManage ? "Create a cleaning job or adjust the queue filters." : "Assigned apartment cleaning will appear here."} action={canManage ? <Link className="button button-primary" href="/housekeeping/new">Create cleaning job</Link> : undefined} /> : <section className="housekeeping-card-grid">{jobs.map((job) => <Link className="panel housekeeping-card" href={`/housekeeping/${job.task_id}`} key={job.id}><div className="housekeeping-card-top"><span>{CLEANING_TYPE_LABELS[job.cleaning_type]}</span><TaskStatusPill status={job.task.status} /></div><h2>{job.task.apartment?.name}</h2><p>{job.task.instructions || job.template_name_snapshot}</p><div className="housekeeping-card-meta"><span>{job.task.assignee ? `${job.task.assignee.first_name} ${job.task.assignee.last_name}` : "Unassigned"}</span><TaskPriorityPill priority={job.task.priority} /><span>{job.task.due_at ? new Date(job.task.due_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "No due date"}</span></div></Link>)}</section>}
-  </div>;
+  const openJobs = allJobs.filter((job) => isOpen(job.task.status));
+  const today = new Date().toDateString();
+  const stats: Array<{ label: string; value: number; href?: string; tone?: string; active?: boolean }> = [
+    { label: "Unassigned", value: openJobs.filter((job) => !job.task.assigned_employee_id).length },
+    {
+      label: "To clean",
+      value: allJobs.filter((job) => job.task.status === "todo").length,
+      href: "/housekeeping?status=todo",
+      active: filters.status === "todo",
+    },
+    {
+      label: "Cleaning",
+      value: allJobs.filter((job) => job.task.status === "in_progress").length,
+      href: "/housekeeping?status=in_progress",
+      active: filters.status === "in_progress",
+    },
+    {
+      label: "Inspection",
+      value: allJobs.filter((job) => job.task.status === "review").length,
+      href: "/housekeeping?status=review",
+      active: filters.status === "review",
+    },
+    {
+      label: "Rework",
+      value: allJobs.filter((job) => job.task.status === "rejected").length,
+      href: "/housekeeping?status=rejected",
+      tone: "is-warn",
+      active: filters.status === "rejected",
+    },
+    {
+      label: "Overdue",
+      value: openJobs.filter((job) => job.task.overdue).length,
+      tone: "is-alert",
+    },
+    {
+      label: "Ready today",
+      value: allJobs.filter(
+        (job) => job.task.status === "completed" && job.inspected_at && new Date(job.inspected_at).toDateString() === today,
+      ).length,
+    },
+  ];
+
+  const grouped = GROUPS.map((group) => ({ group, matched: [] as HousekeepingJobSummary[] }));
+  for (const job of jobs) {
+    const entry = grouped.find(({ group }) => group.match(job));
+    entry?.matched.push(job);
+  }
+
+  return (
+    <div className="page-shell module-shell">
+      <header className="page-header">
+        <div>
+          <h1>{canManage ? "Housekeeping" : "My cleaning queue"}</h1>
+          <p>
+            {canManage
+              ? "Cleaning and room-readiness operations"
+              : "Start, document, and submit the apartments assigned to you"}
+          </p>
+        </div>
+        {canManage && (
+          <div className="header-actions">
+            <Link className="button button-secondary" href="/housekeeping/templates">
+              Templates
+            </Link>
+            <Link className="button button-primary" href="/housekeeping/new">
+              + Create cleaning job
+            </Link>
+          </div>
+        )}
+      </header>
+
+      <section className="ops-strip" aria-label="Housekeeping summary">
+        {stats.map((stat) =>
+          stat.href ? (
+            <Link
+              aria-current={stat.active ? "true" : undefined}
+              className={`ops-stat ${stat.tone ?? ""}`.trim()}
+              href={stat.href}
+              key={stat.label}
+            >
+              <strong>{stat.value}</strong>
+              {stat.label}
+            </Link>
+          ) : (
+            <span className={`ops-stat ${stat.tone ?? ""}`.trim()} key={stat.label}>
+              <strong>{stat.value}</strong>
+              {stat.label}
+            </span>
+          ),
+        )}
+      </section>
+
+      {canManage && (
+        <section className="panel">
+          <SectionHead eyebrow="Live capacity" title="Cleaner workload" />
+          <div className="workload-grid">
+            {workloads.map(({ cleaner, active, inspection }) => (
+              <div key={cleaner.id}>
+                <strong>
+                  {cleaner.first_name} {cleaner.last_name}
+                </strong>
+                <span>
+                  {active} active · {inspection} in inspection
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <form className="ops-filters ops-filters-5" method="get" aria-label="Housekeeping filters">
+        <div className="field-group filter-field">
+          <label htmlFor="status">Status</label>
+          <select defaultValue={filters.status ?? ""} id="status" name="status">
+            <option value="">All statuses</option>
+            {TASK_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {TASK_STATUS_LABELS[status]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field-group filter-field">
+          <label htmlFor="type">Cleaning type</label>
+          <select defaultValue={filters.cleaningType ?? ""} id="type" name="type">
+            <option value="">All types</option>
+            {CLEANING_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {CLEANING_TYPE_LABELS[type]}
+              </option>
+            ))}
+          </select>
+        </div>
+        {canManage && (
+          <div className="field-group filter-field">
+            <label htmlFor="cleaner">Cleaner</label>
+            <select defaultValue={filters.cleaner ?? ""} id="cleaner" name="cleaner">
+              <option value="">All cleaners</option>
+              {options.cleaners.map((cleaner) => (
+                <option key={cleaner.id} value={cleaner.id}>
+                  {cleaner.first_name} {cleaner.last_name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="field-group filter-field">
+          <label htmlFor="apartment">Apartment</label>
+          <select defaultValue={filters.apartment ?? ""} id="apartment" name="apartment">
+            <option value="">All apartments</option>
+            {options.apartments.map((apartment) => (
+              <option key={apartment.id} value={apartment.id}>
+                {apartment.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="ops-filter-actions">
+          <button className="button button-primary" type="submit">
+            Apply filters
+          </button>
+          {activeFilters && (
+            <Link className="button button-quiet" href="/housekeeping">
+              Clear
+            </Link>
+          )}
+        </div>
+      </form>
+
+      {jobs.length === 0 ? (
+        <EmptyState
+          eyebrow="Housekeeping"
+          title={canManage ? "No cleaning work matches" : "No cleaning work assigned"}
+          description={
+            canManage
+              ? "Create a cleaning job or adjust the queue filters."
+              : "Assigned apartment cleaning will appear here."
+          }
+          action={
+            canManage ? (
+              <Link className="button button-primary" href="/housekeeping/new">
+                Create cleaning job
+              </Link>
+            ) : undefined
+          }
+        />
+      ) : (
+        grouped
+          .filter((entry) => entry.matched.length > 0)
+          .map((entry, groupIndex) => (
+            <section className="queue-group" key={entry.group.label} aria-label={entry.group.label}>
+              <div className="queue-group-head">
+                <h2>{entry.group.label}</h2>
+                <span className="count">{entry.matched.length}</span>
+              </div>
+              <div className="queue-panel">
+                {/* Column labels appear once; repeating them per group is noise. */}
+                {groupIndex === 0 && (
+                  <div className="queue-head hk-queue-row">
+                    <span>Apartment</span>
+                    <span>Status</span>
+                    <span>Cleaner</span>
+                    <span>Checklist</span>
+                    <span>Due</span>
+                  </div>
+                )}
+                {entry.matched.map((job) => {
+                  const done = job.task.checklist.filter((item) => item.is_completed).length;
+                  const due = timeLabel(job.task.due_at);
+                  const reworkReason =
+                    job.task.status === "rejected"
+                      ? [...job.task.comments].reverse().find((comment) => comment.body.trim())?.body
+                      : undefined;
+                  return (
+                    <Link
+                      className={`queue-row hk-queue-row${job.task.overdue ? " is-overdue" : ""}`}
+                      href={`/housekeeping/${job.task_id}`}
+                      key={job.id}
+                    >
+                      <span className="queue-primary">
+                        <strong className="hk-apartment">{job.task.apartment?.name ?? "Apartment"}</strong>
+                        <small>
+                          {CLEANING_TYPE_LABELS[job.cleaning_type]}
+                          {job.task.priority === "urgent" ? " · Urgent" : ""}
+                        </small>
+                        {reworkReason && <small className="queue-reason">“{reworkReason}”</small>}
+                      </span>
+                      <span className="queue-meta">
+                        <span className="queue-cell">
+                          <TaskStatusPill status={job.task.status} />
+                        </span>
+                        <span className={job.task.assignee ? "queue-cell" : "queue-cell is-muted"}>
+                          {job.task.assignee
+                            ? `${job.task.assignee.first_name} ${job.task.assignee.last_name}`
+                            : "Unassigned"}
+                        </span>
+                        <span className="queue-cell">
+                          {job.task.checklist.length > 0 ? `${done} / ${job.task.checklist.length}` : "—"}
+                        </span>
+                        <span className={job.task.overdue ? "queue-due is-overdue" : "queue-due"}>
+                          {due ? (
+                            <>
+                              <strong>{due}</strong>
+                              <small>{job.task.overdue ? "Overdue" : "Due"}</small>
+                            </>
+                          ) : (
+                            <small>No due date</small>
+                          )}
+                        </span>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          ))
+      )}
+    </div>
+  );
 }
