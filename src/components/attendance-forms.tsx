@@ -116,7 +116,9 @@ export function SessionCorrectionForm({
           />
         </div>
         <div className="field-group form-span">
-          <label htmlFor="reason">Correction reason</label>
+          <label htmlFor="reason">
+            Correction reason <span className="is-required">Required</span>
+          </label>
           <textarea id="reason" maxLength={1000} name="reason" required rows={3} />
         </div>
       </div>
@@ -163,7 +165,9 @@ export function BreakCorrectionForm({
           />
         </div>
         <div className="field-group form-span">
-          <label htmlFor={`break-reason-${breakId}`}>Break correction reason</label>
+          <label htmlFor={`break-reason-${breakId}`}>
+            Break correction reason <span className="is-required">Required</span>
+          </label>
           <textarea id={`break-reason-${breakId}`} maxLength={1000} name="reason" required rows={2} />
         </div>
       </div>
@@ -208,7 +212,9 @@ export function MissingAttendanceForm({
           />
         </div>
         <div className="field-group form-span">
-          <label htmlFor="missing_reason">Reason for this recorded session</label>
+          <label htmlFor="missing_reason">
+            Reason for this recorded session <span className="is-required">Required</span>
+          </label>
           <textarea id="missing_reason" maxLength={1000} name="reason" required rows={3} />
         </div>
       </div>

@@ -25,7 +25,7 @@ export default async function SchedulesPage({
   const { employees, schedules } = await listSchedules(from, to);
 
   return (
-    <div className="page-shell attendance-shell">
+    <div className="page-shell module-shell">
       {saved === "cancelled" && (
         <div className="notice notice-success" role="status">
           <strong>Done.</strong> Scheduled period cancelled.
@@ -61,8 +61,8 @@ export default async function SchedulesPage({
             description="Create a scheduled working period to compare planned and actual hours."
           />
         ) : (
-          <div className="data-table schedule-table">
-            <div className="table-row table-head">
+          <div className="schedule-table">
+            <div className="queue-head schedule-row">
               <span>Employee</span>
               <span>Date</span>
               <span>Planned</span>
@@ -72,7 +72,7 @@ export default async function SchedulesPage({
               <span />
             </div>
             {schedules.map((schedule) => (
-              <div className="table-row" key={schedule.id}>
+              <div className="queue-row schedule-row" key={schedule.id}>
                 <span className="primary-cell">{schedule.employeeName}</span>
                 <span data-label="Date">{schedule.work_date}</span>
                 <span data-label="Planned">

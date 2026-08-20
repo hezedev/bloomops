@@ -12,7 +12,7 @@ import {
   getTimesheetPeriod,
 } from "@/lib/data/attendance";
 import { canManageOperations } from "@/lib/domain/authorization";
-import { addDays, businessDate, formatDuration, formatSignedDuration, weekStart } from "@/lib/domain/attendance";
+import { addDays, businessDate, businessTime, formatDuration, formatSignedDuration, weekStart } from "@/lib/domain/attendance";
 import { ATTENDANCE_EXCEPTION_LABELS, TIMESHEET_STATUS_LABELS } from "@/lib/domain/constants";
 import { createClient } from "@/lib/supabase/server";
 import type { Employee } from "@/types/database";
@@ -98,6 +98,20 @@ export default async function TimesheetsPage({
 
   const status = sheet.timesheet?.status ?? "open";
   const isOwn = linked?.id === employeeId;
+  /** Presentation only: first clock-in and last clock-out already present in the period. */
+  const actualWindow = (date: string) => {
+    const daySessions = sheet.sessions.filter((session) => session.work_date === date);
+    if (daySessions.length === 0) return null;
+    const first = daySessions[daySessions.length - 1];
+    const last = daySessions[0];
+    const start = businessTime(first.clocked_in_at, policy.timezone);
+    const end = last.clocked_out_at ? businessTime(last.clocked_out_at, policy.timezone) : "…";
+    return `${start}–${end}`;
+  };
+  const weekday = (date: string) =>
+    new Intl.DateTimeFormat("en-GB", { timeZone: policy.timezone, weekday: "short" }).format(
+      new Date(`${date}T12:00:00Z`),
+    );
   const blocking = sheet.days.some((day) =>
     day.exceptions.some((code) => code === "missing_clock_out" || code === "open_break"),
   );
@@ -117,13 +131,12 @@ export default async function TimesheetsPage({
 
       <header className="page-header">
         <div>
-          <p className="eyebrow">Time &amp; attendance</p>
+          <p className="eyebrow">{isOwn ? "My timesheet" : "Timesheet review"}</p>
           <h1>
             {sheet.employee.first_name} {sheet.employee.last_name} · week of {sheet.periodStart}
           </h1>
           <p className="page-subtitle">
-            {sheet.periodStart} to {sheet.periodEnd} · {policy.timezone} ·{" "}
-            <span className="active-pill">{TIMESHEET_STATUS_LABELS[status]}</span>
+            {sheet.periodStart} to {sheet.periodEnd} · {policy.timezone}
           </p>
         </div>
         <Link className="button button-quiet" href="/attendance">
@@ -165,7 +178,8 @@ export default async function TimesheetsPage({
         </div>
         <div className="data-table timesheet-table">
           <div className="table-row table-head">
-            <span>Date</span>
+            <span>Day</span>
+            <span>Actual</span>
             <span>Scheduled</span>
             <span>Worked</span>
             <span>Break</span>
@@ -174,7 +188,13 @@ export default async function TimesheetsPage({
           </div>
           {sheet.days.map((day) => (
             <div className="table-row" key={day.date}>
-              <span className="primary-cell">{day.date}</span>
+              <span className="primary-cell">
+                <strong>{weekday(day.date)}</strong>
+                <small>{day.date}</small>
+              </span>
+              <span className={actualWindow(day.date) ? "queue-due" : "queue-cell is-muted"} data-label="Actual">
+                {actualWindow(day.date) ?? "No work"}
+              </span>
               <span data-label="Scheduled">
                 {day.scheduledMinutes === null ? "Unscheduled" : formatDuration(day.scheduledMinutes)}
               </span>
@@ -264,7 +284,7 @@ export default async function TimesheetsPage({
       <section className="panel">
         <div className="panel-header">
           <div>
-            <p className="eyebrow">Approval</p>
+            <p className="eyebrow">Decision</p>
             <h2>Timesheet workflow</h2>
           </div>
           <span className="active-pill">{TIMESHEET_STATUS_LABELS[status]}</span>
@@ -284,13 +304,13 @@ export default async function TimesheetsPage({
         <div className="workflow-actions">
           {isOwn && (status === "open" || status === "returned") && (
             <form action={submitTimesheetAction.bind(null, sheet.periodStart)}>
-              <SubmitButton className="button button-primary">Submit my timesheet</SubmitButton>
+              <SubmitButton className="button button-primary button-full">Submit my timesheet</SubmitButton>
             </form>
           )}
           {canManage && !isOwn && status === "submitted" && (
             <form action={reviewTimesheetAction.bind(null, employeeId, sheet.periodStart)}>
               <input name="action" type="hidden" value="approve" />
-              <SubmitButton className="button button-primary">Approve timesheet</SubmitButton>
+              <SubmitButton className="button button-primary button-full">Approve timesheet</SubmitButton>
             </form>
           )}
           {canManage && !isOwn && status === "submitted" && (
@@ -300,7 +320,7 @@ export default async function TimesheetsPage({
                 <label htmlFor="return-note">Return with a reason</label>
                 <textarea id="return-note" maxLength={1000} name="note" required rows={2} />
               </div>
-              <SubmitButton className="button button-danger">Return to employee</SubmitButton>
+              <SubmitButton className="button button-danger button-full">Return to employee</SubmitButton>
             </form>
           )}
           {canManage && !isOwn && status === "approved" && (
@@ -310,7 +330,7 @@ export default async function TimesheetsPage({
                 <label htmlFor="reopen-note">Reopen with a reason</label>
                 <textarea id="reopen-note" maxLength={1000} name="note" required rows={2} />
               </div>
-              <SubmitButton className="button button-secondary">Reopen approved week</SubmitButton>
+              <SubmitButton className="button button-secondary button-full">Reopen approved week</SubmitButton>
             </form>
           )}
           {isOwn && status === "submitted" && (

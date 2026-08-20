@@ -50,6 +50,9 @@ function mondayOf(date: string): string {
 }
 
 const today = viennaDate();
+// The stale session opens 20h ago; its correction must stay on that same business day.
+const staleStart = new Date(Date.now() - 20 * 3_600_000);
+const staleDay = viennaDateOf(staleStart);
 const lastMonday = (() => {
   const monday = new Date(`${mondayOf(today)}T00:00:00Z`);
   monday.setUTCDate(monday.getUTCDate() - 7);
@@ -101,7 +104,6 @@ test.describe.serial("Phase 5 attendance", () => {
     }
     await admin.from("work_schedules").delete().eq("employee_id", CLEANER_EMPLOYEE_ID).eq("work_date", today);
 
-    const staleStart = new Date(Date.now() - 20 * 3_600_000);
     const workingStart = new Date(Date.now() - 3 * 3_600_000);
     const breakStart = new Date(Date.now() - 20 * 60_000);
     const { error: sessionError } = await admin.from("attendance_sessions").insert([
@@ -163,8 +165,8 @@ test.describe.serial("Phase 5 attendance", () => {
     await page.goto("/planned/attendance");
     await expect(page).toHaveURL("/attendance");
 
-    await expect(page.getByRole("heading", { name: "Attendance board" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Who is working" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Attendance", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Today's attendance" })).toBeVisible();
 
     // Assert against the board rows, not the summary tiles, which reuse the same words.
     const board = page.locator(".attendance-table");
@@ -203,7 +205,7 @@ test.describe.serial("Phase 5 attendance", () => {
     await page.goto(`/attendance/sessions/${STALE_SESSION_ID}`);
 
     await expect(page.getByRole("alert").filter({ hasText: "Missing clock-out" })).toBeVisible();
-    const correctedOut = `${today}T09:30`;
+    const correctedOut = `${staleDay}T09:30`;
     await page.getByLabel("Corrected clock-out").fill(correctedOut);
     await page
       .getByLabel("Correction reason")
@@ -323,7 +325,7 @@ test.describe.serial("Phase 5 attendance", () => {
     await expect(page).toHaveURL(/\/access-denied$/);
 
     await page.goto("/attendance");
-    await expect(page.getByRole("heading", { name: "Attendance board" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Attendance", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Schedules" })).toHaveCount(0);
     await logout(page);
 

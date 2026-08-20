@@ -337,7 +337,7 @@ test("mobile pages and navigation remain usable at 390px", async ({ page }) => {
   await assertNoHorizontalOverflow(page);
   await page.goto("/staff");
   await expect(page.getByRole("heading", { name: "Staff" })).toBeVisible();
-  await page.locator(".data-table a.table-row").first().click();
+  await page.locator(".queue-panel a.queue-row").first().click();
   await assertNoHorizontalOverflow(page);
   await page.getByRole("link", { name: "Edit record" }).click();
   await expect(page.getByRole("heading", { name: /^Edit / })).toBeVisible();

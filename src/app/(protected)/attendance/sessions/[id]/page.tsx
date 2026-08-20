@@ -44,7 +44,7 @@ export default async function AttendanceSessionPage({ params }: { params: Promis
   };
 
   return (
-    <div className="page-shell attendance-shell">
+    <div className="page-shell detail-shell">
       <header className="page-header detail-header">
         <div>
           <p className="eyebrow">Attendance record</p>

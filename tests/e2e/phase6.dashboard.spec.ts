@@ -216,7 +216,7 @@ test.describe.serial("Phase 6 management dashboard", () => {
     await loginToOverview(page, accounts.manager);
     await page.getByRole("link", { name: "Reports", exact: true }).first().click();
     await expect(page).toHaveURL("/reports");
-    await expect(page.getByRole("heading", { name: "Operations reports" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
 
     // Today's period must reconcile with the blocking issues actually recorded.
     const expected = await sourceCounts();
@@ -225,12 +225,11 @@ test.describe.serial("Phase 6 management dashboard", () => {
       `Blocking now${expected.blockingMaintenance}`,
     );
 
-    await page.getByLabel("Period").selectOption("month");
-    await page.getByRole("button", { name: "Apply period" }).click();
-    // Scope to the period summary; the select option carries the same words.
+    // The period is now a segmented control of links rather than a select.
+    await page.getByRole("link", { name: "This month", exact: true }).click();
     await expect(page.locator(".page-subtitle")).toContainText("This month");
 
-    await page.getByLabel("Period").selectOption("custom");
+    await page.getByRole("link", { name: "Custom range", exact: true }).click();
     await page.getByLabel("Custom start").fill("2020-01-01");
     await page.getByLabel("Custom end").fill("2019-01-01");
     await page.getByRole("button", { name: "Apply period" }).click();

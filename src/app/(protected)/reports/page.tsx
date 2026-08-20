@@ -13,11 +13,17 @@ import {
 } from "@/lib/domain/dashboard";
 import {
   APARTMENT_STATUS_LABELS,
+  DEPARTMENT_LABELS,
   MAINTENANCE_CATEGORY_LABELS,
   MAINTENANCE_SEVERITY_LABELS,
   TASK_STATUS_LABELS,
 } from "@/lib/domain/constants";
+import type { EmployeeDepartment } from "@/types/database";
 import type { ApartmentStatus, TaskStatus } from "@/types/database";
+
+/** The report row carries a plain department string; label it without widening the domain type. */
+const departmentLabel = (value: string) =>
+  DEPARTMENT_LABELS[value as EmployeeDepartment] ?? value;
 
 export const metadata: Metadata = { title: "Reports" };
 export const dynamic = "force-dynamic";
@@ -69,6 +75,8 @@ export default async function ReportsPage({
     today,
   );
   const report = await getOperationsReport(period);
+  /** A freshly opened custom range has nothing to validate yet. */
+  const configuring = period.preset === "custom" && !single(query.from) && !single(query.to);
 
   const exportQuery = new URLSearchParams({
     preset: period.preset,
@@ -84,10 +92,10 @@ export default async function ReportsPage({
     <div className="page-shell dashboard-shell">
       <header className="page-header">
         <div>
-          <p className="eyebrow">Management reporting</p>
-          <h1>Operations reports</h1>
+          <h1>Reports</h1>
           <p className="page-subtitle">
-            {period.label} · {period.start} to {period.end} · {report.timezone}
+            Operational reporting across Bloom · {period.label} · {period.start} to {period.end} ·{" "}
+            {report.timezone}
           </p>
         </div>
         <Link className="button button-quiet" href="/overview">
@@ -95,60 +103,62 @@ export default async function ReportsPage({
         </Link>
       </header>
 
-      {period.error && (
+      {period.error && !configuring && (
         <div className="notice notice-error" role="alert">
           {period.error} Showing today instead.
         </div>
       )}
 
-      <form className="panel filter-bar" method="get">
-        <div className="field-group">
-          <label htmlFor="preset">Period</label>
-          <select defaultValue={period.preset} id="preset" name="preset">
-            {REPORT_PRESETS.map((value) => (
-              <option key={value} value={value}>
-                {REPORT_PRESET_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field-group">
-          <label htmlFor="from">Custom start</label>
-          <input defaultValue={period.start} id="from" name="from" type="date" />
-        </div>
-        <div className="field-group">
-          <label htmlFor="to">Custom end</label>
-          <input defaultValue={period.end} id="to" name="to" type="date" />
-        </div>
-        <div className="form-actions">
-          <SubmitButton className="button button-secondary" pendingLabel="Loading…">
-            Apply period
-          </SubmitButton>
-        </div>
-      </form>
-
-      <section className="panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Downloads</p>
-            <h2>CSV export</h2>
-          </div>
-        </div>
-        <div className="quick-actions">
-          {(["tasks", "housekeeping", "maintenance", "attendance"] as const).map((report_) => (
-            <a
-              className="button button-secondary"
-              href={`/reports/export?report=${report_}&${exportQuery.toString()}`}
-              key={report_}
+      {/* One period control: presets as segments, custom range revealed on demand. */}
+      <section className="period-bar" aria-label="Reporting period">
+        <div className="segmented" role="group" aria-label="Reporting period preset">
+          {REPORT_PRESETS.map((value) => (
+            <Link
+              aria-current={period.preset === value ? "true" : undefined}
+              className={period.preset === value ? "segment is-active" : "segment"}
+              href={value === "custom" ? "/reports?preset=custom" : `/reports?preset=${value}`}
+              key={value}
             >
-              Download {report_} CSV
+              {REPORT_PRESET_LABELS[value]}
+            </Link>
+          ))}
+        </div>
+        <div className="period-active">
+          <span className="period-range">
+            {period.start} – {period.end}
+          </span>
+        </div>
+        <div className="period-exports">
+          {(["tasks", "housekeeping", "maintenance", "attendance"] as const).map((name) => (
+            <a
+              className="text-button"
+              href={`/reports/export?report=${name}&${exportQuery.toString()}`}
+              key={name}
+            >
+              Export {name} CSV
             </a>
           ))}
         </div>
-        <p className="section-help">
-          Exports respect the selected period and the same management authorization as this page.
-        </p>
       </section>
+
+      {period.preset === "custom" && (
+        <form className="ops-filters ops-filters-4" method="get" aria-label="Custom reporting range">
+          <input name="preset" type="hidden" value="custom" />
+          <div className="field-group filter-field">
+            <label htmlFor="from">Custom start</label>
+            <input defaultValue={period.start} id="from" name="from" type="date" />
+          </div>
+          <div className="field-group filter-field">
+            <label htmlFor="to">Custom end</label>
+            <input defaultValue={period.end} id="to" name="to" type="date" />
+          </div>
+          <div className="ops-filter-actions">
+            <SubmitButton className="button button-primary" pendingLabel="Loading…">
+              Apply period
+            </SubmitButton>
+          </div>
+        </form>
+      )}
 
       <div className="dashboard-grid">
         <section className="panel">
@@ -310,24 +320,30 @@ export default async function ReportsPage({
           {severityTotal === 0 ? (
             <p className="section-empty">No maintenance issues were reported in this period.</p>
           ) : (
-            <div className="distribution">
-              {report.maintenance.bySeverity.map((row) => (
-                <DistributionBar
-                  key={row.severity}
-                  label={MAINTENANCE_SEVERITY_LABELS[row.severity]}
-                  total={severityTotal}
-                  value={row.count}
-                />
-              ))}
-              {report.maintenance.byCategory.map((row) => (
-                <DistributionBar
-                  key={row.category}
-                  label={MAINTENANCE_CATEGORY_LABELS[row.category]}
-                  total={categoryTotal}
-                  value={row.count}
-                />
-              ))}
-            </div>
+            <>
+              <p className="distribution-caption">By severity</p>
+              <div className="distribution">
+                {report.maintenance.bySeverity.map((row) => (
+                  <DistributionBar
+                    key={row.severity}
+                    label={MAINTENANCE_SEVERITY_LABELS[row.severity]}
+                    total={severityTotal}
+                    value={row.count}
+                  />
+                ))}
+              </div>
+              <p className="distribution-caption">By category</p>
+              <div className="distribution">
+                {report.maintenance.byCategory.map((row) => (
+                  <DistributionBar
+                    key={row.category}
+                    label={MAINTENANCE_CATEGORY_LABELS[row.category]}
+                    total={categoryTotal}
+                    value={row.count}
+                  />
+                ))}
+              </div>
+            </>
           )}
         </section>
       </div>
@@ -383,7 +399,7 @@ export default async function ReportsPage({
             {report.attendance.rows.map((row) => (
               <div className="table-row" key={row.employeeId}>
                 <span className="primary-cell">{row.name}</span>
-                <span data-label="Department">{row.department}</span>
+                <span data-label="Department">{departmentLabel(row.department)}</span>
                 <span data-label="Scheduled">{formatDuration(row.scheduledMinutes)}</span>
                 <span data-label="Worked">{formatDuration(row.workedMinutes)}</span>
                 <span data-label="Break">{formatDuration(row.breakMinutes)}</span>

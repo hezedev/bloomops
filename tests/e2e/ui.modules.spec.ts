@@ -178,4 +178,143 @@ test.describe.serial("Operational module presentation", () => {
       }
     }
   });
+
+  test("people and reporting screens stay within the viewport on tablet and mobile", async ({ page }) => {
+    await login(page, accounts.manager);
+    for (const size of [
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(size);
+      for (const route of ["/staff", "/attendance", "/attendance/schedules", "/reports"]) {
+        await page.goto(route);
+        await page.waitForLoadState("networkidle");
+        await noOverflow(page);
+      }
+    }
+  });
+
+  test("staff directory reads as one labelled record per person and opens the record", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await login(page, accounts.manager);
+    await page.goto("/staff");
+
+    const rows = page.locator("a.queue-row");
+    expect(await rows.count()).toBeGreaterThan(0);
+    // The department belongs to its own column, so the name cell must not repeat it.
+    const first = rows.first();
+    const name = (await first.locator(".queue-primary strong").innerText()).trim();
+    expect(await first.locator(".queue-primary small").count()).toBe(0);
+
+    await first.click();
+    await expect(page).toHaveURL(/\/staff\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+    // The header pill is the single source of employment status on the record.
+    await expect(page.getByText("Active", { exact: true })).toHaveCount(1);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/staff");
+    // The summary strip is one deliberate swipe row: it scrolls, and nothing wraps.
+    const strip = await page.locator(".ops-strip").evaluate((node) => {
+      const stats = Array.from(node.querySelectorAll<HTMLElement>(".ops-stat"));
+      return {
+        scrollable: node.scrollWidth > node.clientWidth,
+        rows: new Set(stats.map((stat) => stat.getBoundingClientRect().top)).size,
+        count: stats.length,
+      };
+    });
+    expect(strip.scrollable).toBe(true);
+    expect(strip.rows).toBe(1);
+    // Every metric can be brought fully into view by scrolling.
+    const lastVisible = await page.locator(".ops-strip").evaluate(async (node) => {
+      const stats = Array.from(node.querySelectorAll<HTMLElement>(".ops-stat"));
+      const last = stats[stats.length - 1];
+      node.scrollLeft = node.scrollWidth;
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+      const strip = node.getBoundingClientRect();
+      const box = last.getBoundingClientRect();
+      return box.left >= strip.left - 1 && box.right <= strip.right + 1;
+    });
+    expect(lastVisible).toBe(true);
+
+    const stacked = await page.locator("a.queue-row").first().evaluate((row) => {
+      const cells = Array.from(row.querySelectorAll<HTMLElement>(".queue-cell[data-label]"));
+      return cells.map((cell) => cell.getBoundingClientRect().top);
+    });
+    expect(stacked.length).toBeGreaterThan(1);
+    // Every labelled field takes its own line rather than flowing into a chip run.
+    expect(new Set(stacked).size).toBe(stacked.length);
+    await noOverflow(page);
+  });
+
+  test("attendance board labels departments and links an exception to its session", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await login(page, accounts.manager);
+    await page.goto("/attendance");
+    await expect(page.getByRole("heading", { name: "Today's attendance" })).toBeVisible();
+
+    const board = page.locator(".attendance-queue-row.queue-row");
+    expect(await board.count()).toBeGreaterThan(0);
+    // Raw enum values must never reach the board.
+    await expect(page.locator(".attendance-table")).not.toContainText("housekeeping");
+    await expect(page.locator(".attendance-table")).not.toContainText("maintenance");
+
+    const exceptionLink = page.locator("a.exception-link").first();
+    if (await exceptionLink.count()) {
+      await exceptionLink.click();
+      await expect(page).toHaveURL(/\/attendance\/sessions\/[0-9a-f-]{36}$/);
+    }
+  });
+
+  test("employee clock keeps its action in the first screen on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, accounts.cleaner);
+    await page.goto("/attendance");
+    await expect(page.getByRole("heading", { name: "My work time" })).toBeVisible();
+
+    const actionBottom = await page.locator(".clock-actions button").first().evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return box.top + box.height;
+    });
+    expect(actionBottom).toBeLessThanOrEqual(844);
+    await noOverflow(page);
+  });
+
+  test("timesheet review states its status once and offers both decisions", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await login(page, accounts.manager);
+    const { data: employee } = await admin
+      .from("employees")
+      .select("id")
+      .eq("email", "elena.rossi@example.test")
+      .single();
+    await page.goto(`/attendance/timesheets?employee=${employee?.id}`);
+    await expect(page.getByRole("heading", { name: "Scheduled versus actual" })).toBeVisible();
+    // The workflow panel owns the status; the header must not restate it.
+    await expect(page.locator(".page-subtitle .active-pill")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Timesheet workflow" })).toBeVisible();
+  });
+
+  test("report period controls filter, expose a custom range, and keep exports reachable", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await login(page, accounts.manager);
+    await page.goto("/reports");
+    await expect(page.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Export attendance CSV" })).toBeVisible();
+
+    await page.getByRole("link", { name: "This month", exact: true }).click();
+    await expect(page).toHaveURL(/preset=month/);
+    await expect(page.getByRole("link", { name: "This month", exact: true })).toHaveClass(/is-active/);
+
+    await page.getByRole("link", { name: "Custom range", exact: true }).click();
+    await expect(page.getByLabel("Custom start")).toBeVisible();
+    await expect(page.getByLabel("Custom end")).toBeVisible();
+    // A range that has not been entered yet is not an error.
+    await expect(page.locator(".notice-error")).toHaveCount(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/reports");
+    await expect(page.getByRole("link", { name: "Export tasks CSV" })).toBeVisible();
+    await noOverflow(page);
+  });
 });
