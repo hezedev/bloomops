@@ -434,7 +434,12 @@ a.table-row:hover { background: #f8faf8; }
 .clock-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; margin: 0; }
 .clock-facts > div { display: grid; gap: 4px; }
 .clock-facts dt { color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
-.clock-facts dd { margin: 0; font: 400 19px/1.2 Georgia, serif; }
+.clock-facts dd {
+  margin: 0;
+  /* Operational values follow the sans system; the serif display face is reserved for the wordmark and page headings. */
+  font-family: inherit; font-size: 17px; font-weight: 620; line-height: 1.25;
+  letter-spacing: -.015em; font-variant-numeric: tabular-nums;
+}
 .shift-facts dd { font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .totals-row { border-top: 1px solid var(--line); padding-top: 16px; }
 .clock-actions { display: grid; gap: 10px; }
