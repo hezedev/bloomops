@@ -186,4 +186,16 @@ Task images use the non-public `task-attachments` bucket. Object names begin wit
 3. Default newly created Auth users to inactive Housekeeping profiles so creation never grants access.
 4. Use database RLS and triggers for authorization-sensitive invariants.
 5. Preserve operational records through active/inactive flags rather than routine deletion.
-6. Use system fonts so production builds do not depend on fetching third-party fonts.
+6. Use Manrope as the primary operational UI font, loaded through `next/font/google`. This
+   supersedes the earlier decision to depend only on system fonts, and is a conscious
+   visual-design trade-off accepted for Bloom Ops.
+
+   - Next.js fetches Manrope at build time and self-hosts it in the resulting application. No
+     font binary is committed to the repository.
+   - Users' browsers therefore make no runtime request to Google Fonts; the font is served from
+     the application's own origin.
+   - The build environment consequently requires network access when a build fetches the font. A
+     fully offline build environment would fail, which the earlier system-font decision avoided.
+   - The Bloom wordmark keeps its deliberate serif treatment as brand contrast. The serif face is
+     reserved for that wordmark and for page display headings, never for operational values.
+   - System fonts remain the fallback stack behind Manrope.
