@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { AppIcon, type AppIconName } from "@/components/app-icon";
+import type { AppRole } from "@/types/database";
 
 type NavItem = {
   label: string;
   href: string;
-  mark: string;
+  icon: AppIconName;
   future?: boolean;
   /** Replaced by the personal profile link for restricted roles. */
   managerOnly?: boolean;
@@ -24,43 +26,49 @@ type NavGroup = {
 const NAV_GROUPS: NavGroup[] = [
   {
     items: [
-      { label: "Overview", href: "/overview", mark: "O" },
-      { label: "Apartments", href: "/apartments", mark: "A" },
+      { label: "Overview", href: "/overview", icon: "overview" },
+      { label: "My space", href: "/my-space", icon: "my-space", managementOnly: true },
+      { label: "Apartments", href: "/apartments", icon: "apartments" },
     ],
   },
   {
     label: "Operations",
     items: [
-      { label: "Tasks", href: "/tasks", mark: "T" },
-      { label: "Housekeeping", href: "/housekeeping", mark: "H" },
-      { label: "Maintenance", href: "/maintenance", mark: "M" },
+      { label: "Tasks", href: "/tasks", icon: "tasks" },
+      { label: "Housekeeping", href: "/housekeeping", icon: "housekeeping" },
+      { label: "Maintenance", href: "/maintenance", icon: "maintenance" },
+      { label: "Inventory", href: "/inventory", icon: "inventory" },
     ],
   },
   {
     label: "People",
     items: [
-      { label: "Staff", href: "/staff", mark: "S", managerOnly: true },
-      { label: "Attendance", href: "/attendance", mark: "A" },
+      { label: "Staff", href: "/staff", icon: "staff", managerOnly: true },
+      { label: "Attendance", href: "/attendance", icon: "attendance" },
     ],
   },
   {
     label: "Insights",
-    items: [{ label: "Reports", href: "/reports", mark: "R", managementOnly: true }],
+    items: [{ label: "Reports", href: "/reports", icon: "reports", managementOnly: true }],
   },
   {
-    items: [{ label: "Settings", href: "/planned/settings", mark: "S", future: true }],
+    items: [{ label: "Settings", href: "/planned/settings", icon: "settings", future: true }],
   },
 ];
 
-/** The four destinations kept on the bottom bar for every role. */
-const MOBILE_PRIMARY = ["/overview", "/apartments", "/tasks", "/attendance"];
+const MOBILE_PRIMARY: Record<AppRole, string[]> = {
+  owner_admin: ["/overview", "/apartments", "/tasks", "/attendance"],
+  manager: ["/overview", "/apartments", "/tasks", "/attendance"],
+  housekeeping: ["/overview", "/housekeeping", "/apartments", "/attendance"],
+  maintenance: ["/overview", "/maintenance", "/apartments", "/attendance"],
+};
 
 function resolve(items: NavItem[], canManage: boolean): NavItem[] {
   return items
     .filter((item) => canManage || !item.managementOnly)
     .map((item) =>
       item.managerOnly && !canManage
-        ? { label: "My profile", href: "/my-profile", mark: "P" }
+        ? { label: "My profile", href: "/my-profile", icon: "profile" }
         : item,
     );
 }
@@ -71,9 +79,11 @@ function isActive(pathname: string, href: string): boolean {
 
 export function AppNav({
   canManage,
+  role,
   variant = "sidebar",
 }: {
   canManage: boolean;
+  role: AppRole;
   /** The mobile bar keeps four destinations plus an accessible More menu. */
   variant?: "sidebar" | "mobile";
 }) {
@@ -112,7 +122,7 @@ export function AppNav({
         key={item.href}
       >
         <span className="nav-mark" aria-hidden="true">
-          {item.mark}
+          <AppIcon name={item.icon} />
         </span>
         <span className="nav-label">{item.label}</span>
         {item.future && <span className="nav-future">Soon</span>}
@@ -122,10 +132,11 @@ export function AppNav({
 
   if (variant === "mobile") {
     const all = NAV_GROUPS.flatMap((group) => resolve(group.items, canManage));
-    const primary = MOBILE_PRIMARY.map((href) => all.find((item) => item.href === href)).filter(
+    const primaryHrefs = MOBILE_PRIMARY[role];
+    const primary = primaryHrefs.map((href) => all.find((item) => item.href === href)).filter(
       (item): item is NavItem => Boolean(item),
     );
-    const overflow = all.filter((item) => !MOBILE_PRIMARY.includes(item.href));
+    const overflow = all.filter((item) => !primaryHrefs.includes(item.href));
     const overflowActive = overflow.some((item) => isActive(pathname, item.href));
 
     return (
@@ -146,7 +157,7 @@ export function AppNav({
                     role="menuitem"
                   >
                     <span className="nav-mark" aria-hidden="true">
-                      {item.mark}
+                      <AppIcon name={item.icon} />
                     </span>
                     <span className="nav-label">{item.label}</span>
                     {item.future && <span className="nav-future">Soon</span>}
@@ -164,7 +175,7 @@ export function AppNav({
             type="button"
           >
             <span className="nav-mark" aria-hidden="true">
-              ⋯
+              <AppIcon name="more" />
             </span>
             <span className="nav-label">More</span>
           </button>

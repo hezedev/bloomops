@@ -21,7 +21,7 @@ const ACTION_LABELS: Record<TaskStatus, string> = {
   todo: "Return to queue",
   in_progress: "Start cleaning",
   review: "Submit for inspection",
-  completed: "Approve cleaning",
+  completed: "Pass inspection & mark ready",
   rejected: "Request rework",
   cancelled: "Cancel cleaning job",
 };
@@ -52,8 +52,15 @@ export default async function HousekeepingDetailPage({
     task.status === "rejected" ? [...task.comments].reverse().find((comment) => comment.body.trim()) : undefined;
   const finalPhotos = task.attachments.filter((item) => item.housekeeping_context === "final_condition").length;
   const done = task.checklist.filter((item) => item.is_completed).length;
+  const requiredItems = task.checklist.filter((item) => item.is_required);
+  const requiredDone = requiredItems.filter((item) => item.is_completed).length;
+  const checklistReady = requiredDone === requiredItems.length;
+  const evidenceReady = !job.requires_final_photo || finalPhotos > 0;
+  const showInspectionDecision = canManage && task.status === "review";
   const currentStep = WORKFLOW_STEPS.findIndex((step) => step.match.includes(task.status));
-  const primary = transitions.filter((status) => !SECONDARY.includes(status) && status !== "rejected");
+  const primary = transitions.filter(
+    (status) => !SECONDARY.includes(status) && status !== "rejected" && !(showInspectionDecision && status === "completed"),
+  );
   const secondary = transitions.filter((status) => SECONDARY.includes(status));
   const rejectAvailable = transitions.includes("rejected");
   const dueLabel = task.due_at
@@ -105,7 +112,7 @@ export default async function HousekeepingDetailPage({
             className="button button-secondary"
             href={`/maintenance/new?apartment=${job.apartment_id}&source_housekeeping_job_id=${job.id}`}
           >
-            Report maintenance problem
+            Create maintenance issue
           </Link>
         </div>
       </header>
@@ -143,6 +150,66 @@ export default async function HousekeepingDetailPage({
 
       <div className="workflow-grid">
         <div className="workflow-main">
+          {showInspectionDecision && (
+            <section className="panel inspection-console" aria-label="Room quality inspection">
+              <SectionHead eyebrow="Supervisor inspection" title="Room quality check" meta="Decision required" />
+              <p className="inspection-intro">
+                Compare the finished room with the cleaning standard and submitted evidence. Pass the room or create one clear corrective action for reinspection.
+              </p>
+
+              <div className="inspection-readiness" aria-label="Inspection readiness">
+                <div className={checklistReady ? "is-ready" : "is-missing"}>
+                  <span aria-hidden="true">{checklistReady ? "✓" : "!"}</span>
+                  <div><strong>Required checks</strong><small>{requiredDone}/{requiredItems.length} cleaner-completed</small></div>
+                </div>
+                <div className={evidenceReady ? "is-ready" : "is-missing"}>
+                  <span aria-hidden="true">{evidenceReady ? "✓" : "!"}</span>
+                  <div><strong>Final evidence</strong><small>{finalPhotos} final-condition {finalPhotos === 1 ? "photo" : "photos"}</small></div>
+                </div>
+                <div>
+                  <span aria-hidden="true">{task.comments.length}</span>
+                  <div><strong>Job notes</strong><small>Read before deciding</small></div>
+                </div>
+              </div>
+
+              <div className="inspection-checks" aria-label="Cleaning standard review">
+                {task.checklist.map((item) => (
+                  <div className={item.is_completed ? "is-complete" : ""} key={item.id}>
+                    <span className="inspection-check-mark" aria-hidden="true">{item.is_completed ? "✓" : "—"}</span>
+                    <span><strong>{item.description}</strong><small>{item.is_completed ? "Cleaner marked complete" : item.is_required ? "Required check missing" : "Optional check not completed"}</small></span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="inspection-decisions">
+                <div className="inspection-pass">
+                  <div><strong>Pass inspection</strong><p>The room meets the standard and becomes ready.</p></div>
+                  {transitionForm("completed", "primary")}
+                </div>
+                <form action={transitionHousekeepingAction.bind(null, task.id, "rejected")} className="inspection-fail">
+                  <div><strong>Corrective action</strong><p>Describe one specific problem for the cleaner to resolve.</p></div>
+                  <div className="field-group">
+                    <label htmlFor="inspection-failure-note">What failed inspection?</label>
+                    <textarea id="inspection-failure-note" name="note" placeholder="Example: Re-clean the shower glass and upload a new final photo." required rows={3} />
+                  </div>
+                  <SubmitButton className="button button-danger button-full">Fail inspection &amp; request correction</SubmitButton>
+                </form>
+              </div>
+
+              <div className="inspection-escalation">
+                <div><strong>Not a cleaning problem?</strong><span>Create a linked maintenance issue for damage or a technical fault.</span></div>
+                <Link className="button button-secondary" href={`/maintenance/new?apartment=${job.apartment_id}&source_housekeeping_job_id=${job.id}`}>Create maintenance issue</Link>
+              </div>
+            </section>
+          )}
+
+          {task.status === "completed" && job.inspected_at && (
+            <section className="inspection-result" role="status">
+              <span aria-hidden="true">✓</span>
+              <div><strong>Inspection passed</strong><p>Approved {new Date(job.inspected_at).toLocaleString("en-GB")} and the apartment was marked ready.</p></div>
+            </section>
+          )}
+
           <section className="panel">
             <SectionHead
               eyebrow="Apartment standard"
@@ -178,7 +245,7 @@ export default async function HousekeepingDetailPage({
             {task.status !== "in_progress" && <p className="section-help">Start cleaning to update checklist items.</p>}
           </section>
 
-          <section className="panel">
+          <section className="panel" id="cleaning-evidence">
             <SectionHead eyebrow="Private evidence" title="Cleaning photos" meta={`${finalPhotos} final-condition`} />
             <EvidenceList
               attachments={task.attachments}
@@ -265,7 +332,7 @@ export default async function HousekeepingDetailPage({
               <>
                 {/* The primary action lives in the action card above; this panel holds
                     the review decision and the quieter alternatives. */}
-                {rejectAvailable && (
+                {rejectAvailable && !showInspectionDecision && (
                   <form
                     action={transitionHousekeepingAction.bind(null, task.id, "rejected")}
                     className="transition-form workflow-secondary"

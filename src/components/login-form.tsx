@@ -12,9 +12,9 @@ export function LoginForm({ configured }: { configured: boolean }) {
   return (
     <form className="login-form" action={formAction} noValidate>
       <div className="field-group">
-        <label htmlFor="email">Work email</label>
-        <input id="email" name="email" type="email" autoComplete="username" placeholder="you@bloomliving.com" required aria-describedby={state.fieldErrors?.email ? "email-error" : undefined} />
-        {state.fieldErrors?.email && <p className="field-error" id="email-error">{state.fieldErrors.email[0]}</p>}
+        <label htmlFor="identifier">Work email or username</label>
+        <input id="identifier" name="identifier" type="text" autoCapitalize="none" autoComplete="username" placeholder="Gertraud" required aria-describedby={state.fieldErrors?.identifier ? "identifier-error" : undefined} />
+        {state.fieldErrors?.identifier && <p className="field-error" id="identifier-error">{state.fieldErrors.identifier[0]}</p>}
       </div>
       <div className="field-group">
         <label htmlFor="password">Password</label>

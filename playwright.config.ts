@@ -2,13 +2,14 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  timeout: 120_000,
   outputDir: "test-results/artifacts",
   fullyParallel: false,
   workers: 1,
   retries: 0,
   reporter: [["list"], ["html", { open: "never" }]],
-  // The suite runs against `next dev`, where a route's first navigation includes
-  // compilation; the default 5s expectation timeout is too tight for that.
+  // Keep individual assertions strict; the larger per-test budget above absorbs
+  // clean-run route compilation without making a missing UI state wait a minute.
   expect: { timeout: 10_000 },
   use: {
     baseURL: "http://127.0.0.1:3100",
@@ -20,7 +21,10 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
-    command: "npm run dev -- --webpack --port 3100",
+    command:
+      process.env.BLOOM_OPS_E2E_PRODUCTION === "1"
+        ? "npm run start -- --port 3100"
+        : "npm run dev -- --webpack --port 3100",
     url: "http://127.0.0.1:3100/login",
     reuseExistingServer: false,
     timeout: 120_000,

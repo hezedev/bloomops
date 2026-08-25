@@ -7,7 +7,7 @@ import { getEmployeeOverview, getManagementDashboard } from "@/lib/data/dashboar
 import { businessTime, formatDuration } from "@/lib/domain/attendance";
 import { canManageOperations } from "@/lib/domain/authorization";
 import { ATTENTION_RULE_LABELS } from "@/lib/domain/dashboard";
-import { APARTMENT_STATUS_LABELS, ROLE_LABELS, TASK_STATUS_LABELS } from "@/lib/domain/constants";
+import { APARTMENT_STATUS_LABELS, TASK_STATUS_LABELS } from "@/lib/domain/constants";
 import type { ApartmentStatus } from "@/types/database";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -65,6 +65,30 @@ export default async function OverviewPage() {
 
   if (!canManageOperations(user.role)) {
     const mine = await getEmployeeOverview();
+    const workspace =
+      user.role === "housekeeping"
+        ? {
+            eyebrow: "Housekeeping shift",
+            description: "Work room by room, complete the cleaning standard, then send it for inspection.",
+            primaryLabel: "Open housekeeping",
+            primaryHref: "/housekeeping",
+            secondaryLabel: "Report a repair",
+            secondaryHref: "/maintenance/new",
+            area: "housekeeping" as const,
+            queueLabel: "My rooms",
+          }
+        : {
+            eyebrow: "Maintenance shift",
+            description: "Work urgent repairs first, document the fix, then submit the order for verification.",
+            primaryLabel: "Open work orders",
+            primaryHref: "/maintenance",
+            secondaryLabel: "Check inventory",
+            secondaryHref: "/inventory",
+            area: "maintenance" as const,
+            queueLabel: "My work orders",
+          };
+    const roleTasks = mine.myTasks.filter((task) => task.area === workspace.area);
+    const otherTasks = mine.myTasks.filter((task) => task.area !== workspace.area);
     const stateLabel =
       mine.attendanceState === "working"
         ? "Working now"
@@ -73,29 +97,36 @@ export default async function OverviewPage() {
           : "Not clocked in";
 
     return (
-      <div className="page-shell dashboard-shell">
-        <header className="page-header">
+      <div className={`page-shell dashboard-shell employee-workspace employee-workspace-${user.role}`}>
+        <header className="page-header employee-workspace-header">
           <div>
-            <p className="eyebrow">My day</p>
+            <p className="eyebrow">{workspace.eyebrow}</p>
             <h1>Good to see you, {user.firstName || user.displayName}.</h1>
             <p>
-              {mine.today} · {ROLE_LABELS[user.role]}
+              {mine.today} · {workspace.description}
             </p>
           </div>
-          <Link className="button button-secondary" href="/attendance">
-            Open attendance
-          </Link>
+          <div className="header-actions">
+            <Link className="button button-primary" href={workspace.primaryHref}>
+              {workspace.primaryLabel}
+            </Link>
+            <Link className="button button-secondary" href={workspace.secondaryHref}>
+              {workspace.secondaryLabel}
+            </Link>
+          </div>
         </header>
 
-        <section className="panel">
+        <section className="panel shift-summary" aria-label="Shift summary">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">My attendance</p>
-              <h2>{stateLabel}</h2>
+              <p className="eyebrow">Shift status</p>
+              <h2>{workspace.queueLabel}</h2>
             </div>
+            <span className="active-pill">{stateLabel}</span>
           </div>
           <MetricList
             items={[
+              ["Assigned in my department", roleTasks.length],
               [
                 "Today's schedule",
                 mine.schedule
@@ -109,15 +140,19 @@ export default async function OverviewPage() {
                 : []),
             ]}
           />
+          <div className="shift-summary-actions">
+            <Link href="/attendance">Open attendance</Link>
+            <Link href="/my-profile">View my profile</Link>
+          </div>
         </section>
 
         <section className="panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Assigned to me</p>
+              <p className="eyebrow">{workspace.queueLabel}</p>
               <h2>My active work</h2>
             </div>
-            <span>{mine.myTasks.length}</span>
+            <span>{roleTasks.length}</span>
           </div>
           {!mine.hasEmployeeRecord ? (
             <EmptyState
@@ -125,15 +160,15 @@ export default async function OverviewPage() {
               title="No linked employee record"
               description="Ask an Owner/Admin to link your login to an employee record."
             />
-          ) : mine.myTasks.length === 0 ? (
+          ) : roleTasks.length === 0 ? (
             <EmptyState
               eyebrow="My work"
-              title="Nothing assigned right now"
-              description="Assigned tasks, cleaning jobs, and maintenance work will appear here."
+              title={`No ${workspace.queueLabel.toLowerCase()} assigned`}
+              description={`New ${workspace.area} assignments will appear here in priority order.`}
             />
           ) : (
             <ul className="record-list">
-              {mine.myTasks.map((task) => (
+              {roleTasks.map((task) => (
                 <li key={task.id}>
                   <Link
                     href={
@@ -158,6 +193,34 @@ export default async function OverviewPage() {
             </ul>
           )}
         </section>
+
+        {otherTasks.length > 0 && (
+          <section className="panel employee-other-work">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Shared operations</p>
+                <h2>Other assigned work</h2>
+              </div>
+              <span>{otherTasks.length}</span>
+            </div>
+            <ul className="record-list">
+              {otherTasks.map((task) => (
+                <li key={task.id}>
+                  <Link href={task.area === "task" ? `/tasks/${task.id}` : `/${task.area}/${task.id}`}>
+                    <span className="record-main">
+                      <strong>{task.title}</strong>
+                      <small>
+                        {task.apartmentName ? `${task.apartmentName} · ` : ""}
+                        {TASK_STATUS_LABELS[task.status]}
+                      </small>
+                    </span>
+                    <span className="active-pill">{task.area}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     );
   }
@@ -212,12 +275,13 @@ export default async function OverviewPage() {
 
       <section className="apartment-strip" aria-label="Apartment status summary">
         <div className="strip-total">
+          <span className="live-indicator"><span aria-hidden="true" />Live property</span>
           <strong>{board.apartments.active}</strong>
           <span>Apartments</span>
         </div>
         <div className="strip-states">
           {STRIP_ORDER.map((status) => (
-            <Link className="strip-state" href={APARTMENT_LINKS[status]} key={status}>
+            <Link className={`strip-state strip-state-${status}`} href={APARTMENT_LINKS[status]} key={status}>
               <span className={`strip-dot status-edge-${status}`} aria-hidden="true" />
               <span className="strip-count">{board.apartments.byStatus[status]}</span>
               <span className="strip-label">{APARTMENT_STATUS_LABELS[status]}</span>

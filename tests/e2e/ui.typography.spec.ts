@@ -55,18 +55,51 @@ async function workspaceFonts(page: Page) {
   );
 }
 
+async function workspaceTypeMetrics(page: Page) {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll(
+      "h1, h2, h3, p, small, .queue-primary strong, .queue-cell, .fact-grid dt, .fact-grid dd, .ops-stat strong, .active-pill, button, input, select, label",
+    ))
+      .filter((node) => !node.closest(".brand"))
+      .filter((node) => getComputedStyle(node).display !== "none")
+      .map((node) => {
+        const style = getComputedStyle(node);
+        return { size: Number.parseFloat(style.fontSize), weight: Number.parseInt(style.fontWeight, 10) };
+      }),
+  );
+}
+
 test.describe.serial("Application typography", () => {
-  test("workspace resolves to Manrope and the wordmark keeps its serif", async ({ page }) => {
+  test("workspace resolves to Geist and the wordmark keeps its serif", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await login(page, accounts.manager);
-    for (const route of ["/overview", "/tasks", "/housekeeping", "/maintenance", "/staff", "/attendance", "/reports"]) {
+    for (const route of [
+      "/overview",
+      "/apartments",
+      "/tasks",
+      "/housekeeping",
+      "/maintenance",
+      "/inventory",
+      "/staff",
+      "/attendance",
+      "/reports",
+      "/my-space",
+    ]) {
       await page.goto(route);
       const fams = await workspaceFonts(page);
       expect(fams.length, `no sampled text on ${route}`).toBeGreaterThan(0);
       const serif = fams.filter((f) => /Georgia/i.test(f));
       expect(serif, `serif leaked into workspace on ${route}`).toHaveLength(0);
-      const manrope = fams.filter((f) => /Manrope/i.test(f));
-      expect(manrope.length, `Manrope not applied on ${route}`).toBe(fams.length);
+      const geist = fams.filter((f) => /Geist/i.test(f));
+      expect(geist.length, `Geist not applied on ${route}`).toBe(fams.length);
+
+      const metrics = await workspaceTypeMetrics(page);
+      expect(metrics.length, `no type metrics sampled on ${route}`).toBeGreaterThan(0);
+      expect(Math.min(...metrics.map((metric) => metric.size)), `text below 11px on ${route}`).toBeGreaterThanOrEqual(11);
+      expect(
+        metrics.filter((metric) => ![400, 500, 600].includes(metric.weight)),
+        `unexpected font weight on ${route}`,
+      ).toEqual([]);
     }
     const brand = await page.locator(".brand strong").first().evaluate((n) => getComputedStyle(n).fontFamily);
     expect(brand).toMatch(/Georgia/i);
@@ -79,7 +112,7 @@ test.describe.serial("Application typography", () => {
     for (const sel of ["input#title", "select#priority", "textarea#instructions", "button"]) {
       const el = page.locator(sel).first();
       if (!(await el.count())) continue;
-      expect(await el.evaluate((n) => getComputedStyle(n).fontFamily), sel).toMatch(/Manrope/i);
+      expect(await el.evaluate((n) => getComputedStyle(n).fontFamily), sel).toMatch(/Geist/i);
     }
   });
 

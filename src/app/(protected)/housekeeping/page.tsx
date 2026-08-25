@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/empty-state";
+import { HousekeepingQaBoard } from "@/components/housekeeping-qa-board";
 import { TaskStatusPill } from "@/components/task-status";
 import { SectionHead } from "@/components/workflow-ui";
 import { requireActiveUser } from "@/lib/auth/dal";
@@ -113,9 +114,10 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
   }
 
   return (
-    <div className="page-shell module-shell">
+    <div className={`page-shell module-shell housekeeping-shell${canManage ? " is-management" : " is-employee"}`}>
       <header className="page-header">
         <div>
+          <p className="eyebrow">{canManage ? "Live floor" : "Today's work"}</p>
           <h1>{canManage ? "Housekeeping" : "My cleaning queue"}</h1>
           <p>
             {canManage
@@ -125,10 +127,10 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
         </div>
         {canManage && (
           <div className="header-actions">
-            <Link className="button button-secondary" href="/housekeeping/templates">
+            <Link className="button button-secondary" href="/housekeeping/templates" prefetch={false}>
               Templates
             </Link>
-            <Link className="button button-primary" href="/housekeeping/new">
+            <Link className="button button-primary" href="/housekeeping/new" prefetch={false}>
               + Create cleaning job
             </Link>
           </div>
@@ -156,18 +158,17 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
         )}
       </section>
 
+      {canManage && <HousekeepingQaBoard jobs={allJobs} />}
+
       {canManage && (
         <section className="panel">
           <SectionHead eyebrow="Live capacity" title="Cleaner workload" />
           <div className="workload-grid">
             {workloads.map(({ cleaner, active, inspection }) => (
               <div key={cleaner.id}>
-                <strong>
-                  {cleaner.first_name} {cleaner.last_name}
-                </strong>
-                <span>
-                  {active} active · {inspection} in inspection
-                </span>
+                <span className="avatar" aria-hidden="true">{cleaner.first_name.charAt(0)}{cleaner.last_name.charAt(0)}</span>
+                <span className="workload-person"><strong>{cleaner.first_name} {cleaner.last_name}</strong><small>{active} active · {inspection} inspection</small></span>
+                <strong className="workload-count">{active}</strong>
               </div>
             ))}
           </div>
@@ -244,7 +245,7 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
           }
           action={
             canManage ? (
-              <Link className="button button-primary" href="/housekeeping/new">
+              <Link className="button button-primary" href="/housekeeping/new" prefetch={false}>
                 Create cleaning job
               </Link>
             ) : undefined
@@ -259,7 +260,7 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
                 <h2>{entry.group.label}</h2>
                 <span className="count">{entry.matched.length}</span>
               </div>
-              <div className="queue-panel">
+              <div className="queue-panel housekeeping-card-grid">
                 {/* Column labels appear once; repeating them per group is noise. */}
                 {groupIndex === 0 && (
                   <div className="queue-head hk-queue-row">
@@ -279,9 +280,10 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
                       : undefined;
                   return (
                     <Link
-                      className={`queue-row hk-queue-row${job.task.overdue ? " is-overdue" : ""}`}
+                      className={`queue-row hk-queue-row hk-status-${job.task.status}${job.task.overdue ? " is-overdue" : ""}`}
                       href={`/housekeeping/${job.task_id}`}
                       key={job.id}
+                      prefetch={false}
                     >
                       <span className="queue-primary">
                         <strong className="hk-apartment">{job.task.apartment?.name ?? "Apartment"}</strong>

@@ -9,7 +9,7 @@ import {
 
 export const LOCAL_TEST_USERS = [
   { email: "owner@bloom-ops.local", firstName: "Olivia", lastName: "Owner", role: "owner_admin", active: true },
-  { email: "manager@bloom-ops.local", firstName: "Marcus", lastName: "Manager", role: "manager", active: true },
+  { email: "manager@bloom-ops.local", firstName: "Gertraud", lastName: "Manager", role: "manager", active: true },
   { email: "housekeeping@bloom-ops.local", firstName: "Elena", lastName: "Rossi", role: "housekeeping", active: true, employeeEmail: "elena.rossi@example.test" },
   { email: "maintenance@bloom-ops.local", firstName: "Noah", lastName: "Huber", role: "maintenance", active: true, employeeEmail: "noah.huber@example.test" },
   { email: "inactive@bloom-ops.local", firstName: "Ina", lastName: "Inactive", role: "housekeeping", active: false },

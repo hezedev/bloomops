@@ -341,3 +341,149 @@ Layout review at 1440px (dashboard and reports) and 390px (employee overview) fo
 **Known limitations.** The standard Turbopack build remains blocked only by this execution environment prohibiting its internal CSS helper from binding a local port; the documented Webpack production build reports no application defect. Running `npm run build` immediately before the Playwright suite leaves a production `.next/` that slows `next dev` enough to cause timeouts — run the browser suite before the production build, or clear `.next` between them. Under heavy machine load the browser suite also times out; a settled machine produced 36/36. Bloom Ops has no reservation source, so arrivals, departures, occupancy, and revenue are absent by design. Reporting makes no payroll, wage, statutory-overtime, or labour-compliance determination — "overtime" means time worked beyond the schedule recorded in Bloom Ops. Aggregation is computed per request; a substantially larger estate would eventually justify database-side rollups. Browser coverage is Chromium only.
 
 **Commit SHA:** `fc301c3`
+
+## Post-Phase 6 enhancement — Personal Workspace
+
+**Status:** COMPLETE
+
+Added a private management workspace at `/my-space` for company follow-ups and personal reminders. Items support a title, optional notes, Company/Personal scope, an optional due date, completion/reopening, and confirmed permanent deletion. The workspace is intentionally separate from shared operational tasks so personal reminders never appear in employee queues, dashboards, reports, task history, or management-wide aggregates.
+
+Privacy is enforced at every layer. The route and each Server Action require an active management user, actions derive ownership from the authenticated profile, and `personal_todos` RLS restricts every select/insert/update/delete operation to the owning management profile. Another manager and Owner/Admin cannot read Gertraud's records; restricted and inactive roles cannot create or read any personal workspace records. Anonymous access is explicitly revoked, while service-role access is granted only for local administration and test cleanup.
+
+Validation completed on 2026-08-24. A disposable isolated Supabase stack applied all seven migrations plus seed data without touching the existing local database. Public-schema lint reported no errors, and all **249/249 pgTAP assertions** passed across seven files, including **20/20 personal-workspace privacy checks**. Domain tests passed **86/86**. Focused Playwright coverage passed **2/2**, exercising Gertraud's Company and Personal workflow, completion, reopening visibility, confirmed deletion, direct-route denial, RLS denial, and horizontal-overflow checks at 1440px and 390px. ESLint, TypeScript, the Webpack production build, and `git diff --check` passed. The in-app browser was unavailable for an additional manual visual inspection; automated Chromium layout and interaction coverage passed.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
+## Post-Phase 6 enhancement — Location-Aware Inventory and Asset Custody
+
+**Status:** COMPLETE
+
+Expanded Bloom's operational inventory into four deliberately separate records: pooled stock, individually tracked assets, controlled keys/access items, and physical locations. Pooled items are classified as consumable or reusable and keep per-location balances. Managers can receive, consume, correct, and transfer quantities between the Central warehouse, Housekeeping store, Maintenance store, Laundry, or additional operational locations. The database performs transfers atomically, prevents negative balances, maintains the catalog total as a derived roll-up, and records paired immutable transfer movements.
+
+Equipment, appliances, furniture, safety devices, and other individually accountable items now have unique asset IDs, condition, lifecycle status, location or employee custody, purchase/warranty metadata, and immutable event history. Keys and fobs additionally record their code and access scope. Custody integrity prevents an asset from being assigned to a person and a location simultaneously. Controlled key records are visible only to management; active frontline staff can see ordinary operational stock and non-key assets but cannot mutate them. Manager actions and asset changes remain auditable, and all write authority is enforced by database RLS and security-definer workflows rather than the interface alone.
+
+The `/inventory` workspace now has Stock, Assets, Keys & access, and Locations views, with responsive scanning rows and dedicated creation/detail workflows. The stock detail shows balances by location, adjustment and transfer controls, and location-aware history. The asset detail shows identity, custody, condition, purchase context, and its complete lifecycle. The category model now matches Bloom Living's real operational groups, including linen and bedding, towels, guest consumables, housekeeping equipment, kitchen/bathroom inventory, apartment equipment, appliances, maintenance stock, safety equipment, laundry stock, welcome items, office supplies, and keys/access.
+
+Validation completed on 2026-08-24. Migrations `202608240004` through `202608240006` applied to the local stack, public-schema lint reported no errors, and the focused stock/asset pgTAP suite passed **66/66** authorization, atomicity, history, custody, and privacy assertions. TypeScript, ESLint, **93/93 unit tests**, the Next.js Webpack production build, and `git diff --check` passed. The combined inventory Chromium regression passed **4/4**, covering Gertraud's catalog creation, receiving, consuming, low-stock state, reusable towel transfer, equipment registration and repair history, key registration and employee issuance, manager key visibility, frontline operational visibility, frontline key privacy, direct RLS denial, and desktop/mobile overflow.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
+## Post-Phase 6 enhancement — Protected Staff Records
+
+**Status:** COMPLETE
+
+Expanded the manager-only staff directory into protected employee records. Each employee can now have a private profile photo plus optional date of birth, nationality, and sex details. The staff directory uses the uploaded photo for quick recognition, and each employee row opens a dedicated record containing their personal, employment, account, and availability information.
+
+Added a private HR file area for residence permits, proof of accommodation, bank details, and labelled supporting documents. Files accept PDF, JPEG, PNG, or WebP formats, use short-lived signed links, and are stored in a private Supabase bucket. Active Owner/Admin and Manager users can upload, view, replace, and remove files; frontline and inactive accounts cannot read either file metadata or storage objects. Profile-photo replacement is atomic at the metadata layer, storage paths are bound to the employee and authenticated uploader, direct metadata insertion is revoked, document changes are audited, and invalid or nonexistent storage paths are rejected database-side.
+
+Validation completed on 2026-08-24. The migration applied successfully to the local stack and public-schema lint reported no errors. The focused pgTAP suite passed **28/28 employee-record authorization, storage, validation, replacement, and audit assertions**. Domain tests passed **92/92**. The focused Chromium suite passed **2/2**, covering Gertraud's identity update, profile image, residence permit and bank-document uploads, signed file links, staff-directory imagery, layout overflow, direct-route denial, employee-row isolation, and file-metadata RLS denial. The compiled production build passed; the production browser run completed the full manager upload workflow successfully. The older Phase 1 development-server regression completed its three staff CRUD and protected-identity scenarios before encountering the repository's known Next.js response-stream cancellation on an unrelated `/apartments/new` redirect. ESLint, TypeScript, and `git diff --check` passed.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
+## Post-Phase 6 enhancement — Application Typography System
+
+**Status:** COMPLETE
+
+Replaced the application's ad-hoc typography with a shared product system informed by Geist, Linear, IBM Carbon, Atlassian, and Apple's legibility guidance. Geist Sans is now the sole operational interface face, loaded as a variable font through Next.js and self-hosted in the production build. The existing serif is reserved for the Bloom wordmark and authentication display headings so brand expression no longer leaks into dashboards, metrics, tables, cards, or workflows.
+
+The stylesheet now defines semantic roles for display, page, section, lead, title, body, control, metadata, overline, and metric text, plus regular, medium, semibold, and reserved bold weights. All interface declarations use those tokens; ad-hoc pixel sizes and numeric weight declarations were removed. Operational numbers use tabular figures where alignment matters. Housekeeping and maintenance content receives a slightly larger mobile scale, while the fixed bottom navigation stays compact. Browser-default `small` text is normalized so it cannot silently fall below the 11px desktop floor.
+
+Automated guardrails fail if raw pixel font sizes or numeric weights return, if required tokens disappear, or if the brand serif spreads back into product UI. Chromium also checks every management module for Geist, a minimum computed 11px size, and the permitted 400/500/600 weight set, alongside native form controls and the serif wordmark.
+
+Validation completed on 2026-08-24. TypeScript, ESLint, **91/91 unit tests**, the Next.js Webpack production build, and `git diff --check` passed. The complete typography Chromium suite passed **4/4**, checking type families, computed minimum sizes, allowed weights, native controls, desktop screenshots for eight core modules, tablet overflow across the same routes, and cleaner/technician/attendance/reporting mobile views at 390px. A production-mode follow-up passed **2/2** after expanding computed typography coverage to Apartments, Inventory, and My Space. Twelve screenshots were generated and the manager overview, task table, housekeeping QA/queue, maintenance workbench, reports, cleaner queue, technician queue, and mobile attendance screens were visually reviewed. The browser sweep caught and fixed native `small` scaling that would otherwise have produced 9.6px report text.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
+## Post-Phase 6 enhancement — Role-Specific Operations UX
+
+**Status:** COMPLETE
+
+Using hotelkit's public housekeeping, facility-management, and hotel-operations material as an information-design reference, Bloom now gives each frontline role a department-first daily workspace. Housekeeping staff see their room queue and cleaning workflow first; maintenance staff see work orders and repair workflow first. On mobile, the employee's own operational module is promoted into the fixed navigation instead of being hidden under More, while shared tasks remain available in the overflow menu. Management retains the cross-department live-property dashboard.
+
+This is a presentation and navigation change only. It does not alter permissions, task ownership, operational transitions, data visibility, or the database schema. Bloom remains a single-property operational system; hotelkit's multi-property layer was not imitated because Bloom has no property/group data model yet.
+
+Validation completed on 2026-08-24. The focused Chromium role checks passed **3/3**: the housekeeping personal overview, restricted employee More menu, and maintenance personal overview with department-specific primary navigation. Local screenshot review at 390px confirmed distinct cleaner and technician workspaces, readable shift summaries, correct one-tap destinations, and no horizontal overflow. TypeScript, ESLint, **88/88 unit tests**, the Next.js Webpack production build, and `git diff --check` passed. The broader first browser run encountered the previously documented local Next.js response-stream cancellation; its four completed navigation scenarios passed, and every role-specific scenario passed on clean focused reruns.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
+## Post-Phase 6 enhancement — Maintenance Workbench
+
+**Status:** COMPLETE
+
+Refined Bloom's maintenance module using MaintainX's public work-order experience as directional inspiration while preserving Bloom's quieter visual language and existing authorization model. Managers now have four views over the same maintenance records: a split To do workbench with a selected-order preview, a configurable-by-filter dense table, a seven-day due-date calendar with overdue and unscheduled lanes, and a technician workload view. The preview brings status progression, severity, operational impact, assignment, due date, reported problem, checklist progress, photo/comment counts, and history count into one scanning surface. Workload is explicitly current order allocation rather than estimated capacity because Bloom does not yet store repair estimates or technician capacity hours.
+
+Maintenance detail now exposes the existing secure task checklist as a repair procedure. Managers can add or remove steps while an order is in To do or rework, assigned technicians can complete steps during repair, and required steps continue to block submission through the existing database-backed task workflow. Photo evidence, comments, diagnosis, repair records, assignment controls, verification, rejection/rework, history, and apartment out-of-service safeguards remain in the same work order.
+
+The implementation adds no migration and changes no RLS policy, task transition, or operational-impact rule. It reuses the existing maintenance, task-detail, attachment, activity, and checklist data and server actions. Desktop keeps the high-density manager split view; mobile collapses to large technician work-order cards and a single-column repair workflow.
+
+Validation completed on 2026-08-24. TypeScript, ESLint, **88/88 unit tests**, the Next.js Webpack production build, and `git diff --check` passed. The complete Phase 4 Chromium flow passed **5/5**, covering all four manager views, reporting and triage, a required repair checklist, mobile technician diagnosis and completion, photo evidence, verification, rejection/rework, safe apartment restoration, housekeeping reporting restrictions, and direct RLS mutation denial. A focused desktop visual run also passed **1/1**; screenshot review at 1440px and 390px confirmed the split workbench, technician checklist, sticky workflow, and no horizontal overflow. The standard Turbopack build again encountered the environment's known internal-port restriction; the documented Webpack fallback compiled successfully.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
+## Post-Phase 6 enhancement — Live Operations UI Refresh
+
+**Status:** COMPLETE
+
+Refreshed the manager-facing apartment board, overview, and housekeeping queue using Sweeply's public product as directional inspiration while retaining Bloom Ops branding and existing workflows. Apartments now read as compact, floor-grouped operational objects with whole-card status colour, explicit text labels, visible cleaning or maintenance context, and a sticky search/filter control on desktop. The overview uses a quick-scanning live property strip and exception-first action cards, while housekeeping adds clearer workload cards, staff initials, assignment counts, and responsive status-coloured job cards. Frontline mobile views preserve large touch targets, horizontal status filtering, and a compact bottom navigation without introducing wide tables.
+
+The navigation now uses a coherent, dependency-free SVG icon set for every destination, the overflow menu, and logout action instead of letter placeholders. Empty states use a semantic inbox icon rather than repeating each section's initial. Icons are decorative beside visible labels and therefore remain hidden from assistive technology; action buttons retain explicit accessible names.
+
+The refresh is presentation-only: no database schema, authorization, workflow semantics, or third-party assets changed. Colour never carries status by itself, and existing status text, counts, and accessible control labels remain visible.
+
+Validation completed on 2026-08-24. Focused Chromium regression passed **10/10** checks across apartment navigation/responsiveness and the full manager/employee housekeeping workflow. Automated visual review covered the apartment board and management overview at 1440px and 390px with no document-level horizontal overflow. Domain tests passed **88/88**. ESLint, TypeScript, the network-enabled Webpack production build, and `git diff --check` passed. The in-app browser connection was unavailable, so visual verification used local Playwright Chromium screenshots instead.
+
+The icon follow-up passed **5/5** focused navigation checks covering desktop links, the mobile primary bar, management and employee overflow menus, and bottom-bar page clearance. Mobile screenshot review confirmed legible active/inactive icon states at 390px.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
+## Post-Phase 6 enhancement — Linear-Inspired UX Foundation
+
+**Status:** COMPLETE
+
+Used Linear's public interface and documentation as a visual-quality and interaction benchmark, without copying its branding or treating software-development concepts as hotel operations. Bloom's shell now has a quieter neutral hierarchy, restrained active navigation states, flatter panels, finer borders, tighter list and table rhythm, consistent sans-serif application typography, simpler controls, and softer operational surfaces. Colour remains visible only where it communicates a real apartment, workflow, severity, or attendance state; every coloured state retains a text label.
+
+Added a role-aware workspace command menu that opens from the sidebar, the mobile header, `Cmd/Ctrl + K`, or `/`. It searches Bloom pages and permitted creation actions, supports arrow-key navigation, Enter, Escape, click selection, active-option feedback, grouped results, empty results, focus restoration, and management-only filtering. It intentionally searches known destinations and actions rather than employee or operational record data, so it introduces no new data exposure or authorization surface. Every destination still repeats authorization server-side.
+
+Validation completed on 2026-08-24. The Webpack production build passed and the complete focused Chromium suite passed **6/6** against that build, covering keyboard command search, action navigation, desktop apartment drill-down, status filtering, management and employee mobile menus, role-aware destination visibility, page clearance, and horizontal overflow. Screenshot review covered the command menu and management shell at 1440px plus apartment and mobile navigation layouts at 390px. Domain tests passed **88/88**; ESLint, TypeScript, and `git diff --check` passed. The connected browser was unavailable, so the design study used Linear's current public site and official product documentation, while Bloom itself was verified with local Chromium.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
+## Post-Phase 6 enhancement — Operational Inventory
+
+**Status:** COMPLETE
+
+Added a responsive inventory module at `/inventory` for housekeeping, maintenance, guest supplies, linen, office, and other operational stock. Active staff can view active items, on-hand quantities, storage locations, low-stock thresholds, and movement history. Management can create and edit catalog items, receive and consume stock, record signed count corrections, and deactivate or reactivate items without deleting their history.
+
+Stock balances cannot be edited directly. The `adjust_inventory_stock` database workflow locks the item, prevents negative stock, updates the balance atomically, and appends an immutable movement containing its type, signed quantity, resulting balance, reason, actor, and timestamp. Row Level Security permits active staff reads while reserving catalog and adjustment writes for active Owner/Admin and Manager users; anonymous and inactive users have no access. Item changes also flow into the existing audit log.
+
+Validation completed on 2026-08-24. A disposable isolated Supabase stack applied all eight migrations plus seed data from scratch, public-schema lint reported no errors, and all **276/276 pgTAP assertions** passed across eight files, including **27/27 inventory authorization and balance-integrity checks**. Domain tests passed **88/88**. Focused Playwright coverage passed **2/2**, exercising Gertraud's create/receive/consume/low-stock workflow, immutable visible history, employee read access, employee adjustment denial, and horizontal-overflow checks at 1440px and 390px. ESLint, TypeScript, the Webpack production build, and `git diff --check` passed. The initial sandboxed build could not reach Google Fonts; the approved network-enabled retry compiled successfully and included `/inventory`, `/inventory/new`, and `/inventory/[id]`.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
+## Post-Phase 6 enhancement — Housekeeping Quality Assurance
+
+**Status:** COMPLETE
+
+Redesigned housekeeping quality assurance using SafetyCulture/Mitti's public inspection, evidence, and corrective-action patterns as directional inspiration. The manager housekeeping screen now includes an Inspection desk with live cards for rooms awaiting inspection, open corrective actions, evidence readiness, and rooms passed today. Its two QA lanes expose checklist and final-photo coverage for rooms ready to inspect and preserve the latest actionable rework instruction for failed rooms. Cleaner allocation and the existing status-coloured room queue remain available below it.
+
+The housekeeping detail screen now clearly separates cleaner completion from supervisor approval. When a room reaches review, management receives a dedicated inspection console showing required-check completion, final-condition evidence, job notes, and every cleaning-standard item. The decision is explicit: **Pass inspection & mark ready**, or **Fail inspection & request correction** with a required, actionable reason. Damage and technical faults can be escalated directly into the existing linked maintenance-report workflow. Passed rooms show an inspection result with approval time; failed rooms retain the corrective action through rework and reinspection.
+
+The redesign adds no migration and changes no RLS policy or task transition. Checklist completion, required final-photo evidence, rejection comments, apartment state changes, activity history, and maintenance linkage continue to use the existing Phase 3 database-controlled workflow. No synthetic inspection score or item-level pass result is claimed because Bloom does not currently persist those data points.
+
+Validation completed on 2026-08-24. TypeScript, ESLint, **88/88 unit tests**, the Next.js Webpack production build, and `git diff --check` passed. The complete Phase 3 Chromium workflow passed **5/5**, covering the QA dashboard, mobile cleaner checklist, final-condition evidence, supervisor pass/fail, actionable correction, cleaner rework and resubmission, reinspection, apartment readiness, maintenance-role denial, and safe cancellation. A focused desktop visual run passed **1/1**. Screenshot review covered the QA dashboard at 1440px, the inspection console at 1280px, and the cleaner workflow at 390px with no horizontal overflow. The local runner intermittently cancelled Next.js response streams during two earlier runs; a clean full run completed all five scenarios without needing a retry.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
+## Post-Phase 6 enhancement — Property-Centered Operations
+
+**Status:** COMPLETE
+
+Reorganized Bloom's apartment record using Breezeway's property-centered operational model as an information-architecture reference, without copying its visual design or introducing unsupported reservation automation. Each apartment now acts as the stable context for a five-stage operational journey: **Guest context → Cleaning → Inspection → Maintenance → Readiness**. The journey derives its labels from existing Bloom records and links directly into the domain that owns each workflow.
+
+The apartment hub now surfaces one next operational action, property-specific notes and readiness context, current and historical cleaning/inspection work, maintenance issues and readiness blockers, unrelated general tasks, plus links to property-wide inventory and management reporting. Housekeeping and maintenance tasks are excluded from the generic-task section so each record appears in the correct domain instead of being duplicated. Scheduling a clean from an apartment carries the apartment into the creation form automatically.
+
+Reservation context is deliberately visible but marked **Not connected**. Bloom still has no PMS or reservation source, so the interface does not fabricate arrivals, departures, guest identity, occupancy, or turnover automation. Inventory remains property-wide because current stock records are organized by storage location rather than apartment allocation.
+
+The change adds no migration and modifies no RLS policy, task lifecycle, apartment state rule, or report calculation. Validation completed on 2026-08-24: **88/88 unit tests**, TypeScript, ESLint, the Next.js Webpack production build, and `git diff --check` passed. The production Chromium navigation suite passed **6/6**, covering the apartment journey, reservation-source disclosure, operational-context layout, apartment-prefilled cleaning creation, desktop/tablet/mobile navigation, role-aware menus, and horizontal overflow. Screenshot review at 1440px and 390px confirmed that the journey and domain hierarchy remain legible and usable.
+
+**Commit SHA:** Pending (changes remain uncommitted).

@@ -86,7 +86,7 @@ export function ApartmentBoard({ apartments }: { apartments: ApartmentBoardEntry
             return (
               <button
                 aria-pressed={active}
-                className={active ? "segment is-active" : "segment"}
+                className={`segment segment-${value}${active ? " is-active" : ""}`}
                 disabled={value !== "all" && total === 0}
                 key={value}
                 onClick={() => setFilter(value)}

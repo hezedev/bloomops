@@ -33,7 +33,12 @@ test.describe.serial("Phase 4 maintenance", () => {
     await page.setViewportSize({ width: 1440, height: 1000 }); await login(page, accounts.manager);
     await page.goto("/planned/maintenance"); await expect(page).toHaveURL("/maintenance");
     await page.goto("/maintenance"); await expect(page.getByRole("heading", { name: "Maintenance", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Maintenance workload" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Maintenance views" })).toBeVisible();
+    await page.screenshot({ path: "test-results/acceptance/phase4-manager-maintenance-workbench.png", fullPage: true });
+    await page.getByRole("link", { name: "Table", exact: true }).click(); await expect(page.getByLabel("Maintenance table")).toBeVisible();
+    await page.getByRole("link", { name: "Calendar", exact: true }).click(); await expect(page.getByLabel("Seven day maintenance schedule")).toBeVisible();
+    await page.getByRole("link", { name: "Workload", exact: true }).click(); await expect(page.getByRole("heading", { name: "Maintenance workload" })).toBeVisible();
+    await page.goto("/maintenance");
     await page.getByRole("link", { name: "+ Report issue" }).click();
     await page.getByLabel("Issue title").fill("P4 bathroom supply leak");
     await page.getByLabel("Apartment", { exact: false }).selectOption({ label: "P4-901" });
@@ -45,6 +50,8 @@ test.describe.serial("Phase 4 maintenance", () => {
     await page.getByRole("button", { name: "Report maintenance issue" }).click();
     await expect(page.getByText("Maintenance issue reported successfully.")).toBeVisible();
     taskId = new URL(page.url()).pathname.split("/").at(-1) ?? ""; expect(taskId).toMatch(/^[0-9a-f-]{36}$/);
+    await page.getByLabel("Add checklist item").fill("Pressure test repaired fitting");
+    await page.getByRole("button", { name: "Add item" }).click(); await expect(page.getByText("Checklist item added.")).toBeVisible();
     expect((await admin.from("apartments").select("status").eq("id", apartmentId).single()).data?.status).toBe("maintenance");
     await expect(page.getByText("Out of service", { exact: true }).first()).toBeVisible(); await noOverflow(page);
     await page.screenshot({ path: "test-results/acceptance/phase4-manager-maintenance-desktop.png", fullPage: true }); await logout(page);
@@ -54,6 +61,7 @@ test.describe.serial("Phase 4 maintenance", () => {
     await page.setViewportSize({ width: 390, height: 844 }); await login(page, accounts.worker); await page.goto("/maintenance");
     await expect(page.getByRole("heading", { name: "My maintenance work" })).toBeVisible();
     await page.getByRole("link", { name: /P4 bathroom supply leak/ }).click(); await page.getByRole("button", { name: "Start repair" }).click();
+    await page.getByRole("button", { name: "Complete Pressure test repaired fitting" }).click();
     await page.getByLabel("Add a comment").fill("Water isolated; beginning fitting replacement.");
     await page.getByRole("button", { name: "Add comment" }).click(); await expect(page.getByText("Comment added.")).toBeVisible();
     await page.getByLabel("Diagnostic notes").fill("Compression fitting failed at the valve.");

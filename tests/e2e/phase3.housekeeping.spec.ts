@@ -48,13 +48,16 @@ test.describe.serial("Phase 3 housekeeping", () => {
     await expect(page).toHaveURL("/housekeeping");
     await page.goto("/housekeeping");
     await expect(page.getByRole("heading", { name: "Housekeeping", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Inspection desk" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Cleaner workload" })).toBeVisible();
+    await page.screenshot({ path: "test-results/acceptance/phase3-manager-housekeeping-qa-dashboard.png", fullPage: true });
     await page.getByRole("link", { name: "+ Create cleaning job" }).click();
-    await page.getByLabel("Apartment", { exact: true }).selectOption({ label: "P3-901 · occupied" });
+    await page.waitForLoadState("networkidle");
     await page.getByLabel("Cleaning type").selectOption("checkout");
     await page.getByLabel("Assigned cleaner").selectOption({ label: "Elena Rossi" });
     await page.getByLabel("Priority").selectOption("high");
     await page.getByLabel("Apartment-specific instructions").fill("Clean for the Phase 3 acceptance inspection.");
+    await page.getByLabel("Apartment", { exact: true }).selectOption(apartmentIds[0]);
     await page.getByRole("button", { name: "Create cleaning job" }).click();
     await expect(page.getByRole("heading", { name: "P3-901 housekeeping" })).toBeVisible();
     workflowTaskId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
@@ -98,8 +101,11 @@ test.describe.serial("Phase 3 housekeeping", () => {
   test("manager rejection returns actionable rework and cleaner resubmits", async ({ page }) => {
     await login(page, accounts.manager);
     await page.goto(`/housekeeping/${workflowTaskId}`);
-    await page.getByLabel("Actionable rework reason").fill("Re-clean the shower glass before approval.");
-    await page.getByRole("button", { name: "Reject for rework" }).click();
+    await expect(page.getByRole("heading", { name: "Room quality check" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pass inspection & mark ready" })).toBeVisible();
+    await page.screenshot({ path: "test-results/acceptance/phase3-manager-inspection-desktop.png", fullPage: true });
+    await page.getByLabel("What failed inspection?").fill("Re-clean the shower glass before approval.");
+    await page.getByRole("button", { name: "Fail inspection & request correction" }).click();
     await expect(page.getByRole("alert").getByText("Re-clean the shower glass before approval.")).toBeVisible();
     expect((await admin.from("apartments").select("status").eq("id", apartmentIds[0]).single()).data?.status).toBe("cleaning_required");
     await logout(page);
@@ -113,7 +119,7 @@ test.describe.serial("Phase 3 housekeeping", () => {
 
     await login(page, accounts.manager);
     await page.goto(`/housekeeping/${workflowTaskId}`);
-    await page.getByRole("button", { name: "Approve cleaning" }).click();
+    await page.getByRole("button", { name: "Pass inspection & mark ready" }).click();
     await expect(page.getByText("Task completed successfully.")).toBeVisible();
     expect((await admin.from("apartments").select("status").eq("id", apartmentIds[0]).single()).data?.status).toBe("ready");
   });
@@ -135,7 +141,8 @@ test.describe.serial("Phase 3 housekeeping", () => {
   test("cancelling unstarted work restores the apartment's prior status", async ({ page }) => {
     await login(page, accounts.manager);
     await page.goto("/housekeeping/new");
-    await page.getByLabel("Apartment", { exact: true }).selectOption({ label: "P3-902 · vacant" });
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Apartment", { exact: true }).selectOption(apartmentIds[1]);
     await page.getByLabel("Cleaning type").selectOption("routine");
     await page.getByRole("button", { name: "Create cleaning job" }).click();
     page.once("dialog", (dialog) => dialog.accept());

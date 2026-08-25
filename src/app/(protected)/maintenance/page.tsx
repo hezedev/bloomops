@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/empty-state";
-import { TaskStatusPill } from "@/components/task-status";
-import { SectionHead } from "@/components/workflow-ui";
+import { MaintenanceWorkbench, type MaintenanceView } from "@/components/maintenance-workbench";
 import { requireActiveUser } from "@/lib/auth/dal";
 import { canManageOperations } from "@/lib/domain/authorization";
 import {
@@ -20,7 +19,6 @@ import {
   listMaintenanceIssues,
   listMaintenanceOptions,
   maintenanceMetrics,
-  maintenanceWorkload,
 } from "@/lib/data/maintenance";
 import { isOpenMaintenanceStatus } from "@/lib/domain/maintenance";
 import type { MaintenanceCategory, MaintenanceImpact, MaintenanceSeverity, TaskStatus } from "@/types/database";
@@ -29,11 +27,6 @@ export const metadata: Metadata = { title: "Maintenance" };
 export const dynamic = "force-dynamic";
 type Query = { [key: string]: string | string[] | undefined };
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
-
-function timeLabel(value: string | null) {
-  if (!value) return null;
-  return new Date(value).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-}
 
 export default async function MaintenancePage({ searchParams }: { searchParams: Promise<Query> }) {
   const [user, query] = await Promise.all([requireActiveUser(), searchParams]);
@@ -50,13 +43,16 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
     apartment: one(query.apartment),
     worker: canManage ? one(query.worker) : undefined,
   };
+  const requestedView = one(query.view);
+  const view: MaintenanceView = canManage && ["todo", "table", "calendar", "workload"].includes(requestedView ?? "")
+    ? (requestedView as MaintenanceView)
+    : "todo";
   const [issues, allIssues, options] = await Promise.all([
     listMaintenanceIssues(filters),
     listMaintenanceIssues(),
     listMaintenanceOptions(),
   ]);
   const metrics = maintenanceMetrics(allIssues);
-  const workloads = canManage ? maintenanceWorkload(allIssues, options.workers) : [];
   const activeFilters = Object.values(filters).some(Boolean);
   const title = canManage
     ? "Maintenance"
@@ -122,25 +118,8 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
         )}
       </section>
 
-      {canManage && (
-        <section className="panel">
-          <SectionHead eyebrow="Live capacity" title="Maintenance workload" />
-          <div className="workload-grid">
-            {workloads.map(({ worker, active, review }) => (
-              <div key={worker.id}>
-                <strong>
-                  {worker.first_name} {worker.last_name}
-                </strong>
-                <span>
-                  {active} active · {review} awaiting verification
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       <form className="ops-filters ops-filters-6" method="get" aria-label="Maintenance filters">
+        <input name="view" type="hidden" value={view} />
         <div className="field-group filter-field">
           <label htmlFor="status">Status</label>
           <select defaultValue={filters.status ?? ""} id="status" name="status">
@@ -219,83 +198,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             </Link>
           }
         />
-      ) : (
-        <section className="queue-panel" aria-label="Maintenance queue">
-          <div className="queue-caption">
-            <strong>
-              {issues.length} {issues.length === 1 ? "issue" : "issues"}
-            </strong>
-            <span>
-              {
-                issues.filter(
-                  (issue) => issue.operational_impact === "out_of_service" && isOpenMaintenanceStatus(issue.task.status),
-                ).length
-              }{" "}
-              out of service
-            </span>
-          </div>
-          <div className="queue-head mt-queue-row">
-            <span>Issue</span>
-            <span>Location</span>
-            <span>Severity</span>
-            <span>Impact</span>
-            <span>Worker</span>
-            <span>Status</span>
-            <span>Due</span>
-          </div>
-          {issues.map((issue) => {
-            const blocking = issue.operational_impact === "out_of_service" && isOpenMaintenanceStatus(issue.task.status);
-            const due = timeLabel(issue.task.due_at);
-            const rowTone = blocking ? " is-blocking" : issue.task.overdue ? " is-overdue" : "";
-            return (
-              <Link className={`queue-row mt-queue-row${rowTone}`} href={`/maintenance/${issue.task_id}`} key={issue.id}>
-                <span className="queue-primary">
-                  <strong>{issue.task.title}</strong>
-                  <small>
-                    {MAINTENANCE_CATEGORY_LABELS[issue.category]}
-                    {issue.task.priority === "urgent" ? " · Urgent" : ""}
-                  </small>
-                </span>
-                <span className="queue-meta">
-                  <span className="queue-cell">{issue.task.apartment?.name ?? issue.location_description}</span>
-                  <span className="queue-cell">
-                    <span className={`severity-flag severity-${issue.severity}`}>
-                      {MAINTENANCE_SEVERITY_LABELS[issue.severity]}
-                    </span>
-                  </span>
-                  <span className="queue-cell">
-                    {issue.operational_impact === "none" ? (
-                      <span className="queue-cell is-muted">No impact</span>
-                    ) : (
-                      <span className={`impact-flag impact-${issue.operational_impact}`}>
-                        {MAINTENANCE_IMPACT_LABELS[issue.operational_impact]}
-                      </span>
-                    )}
-                  </span>
-                  <span className={issue.task.assignee ? "queue-cell" : "queue-cell is-muted"}>
-                    {issue.task.assignee
-                      ? `${issue.task.assignee.first_name} ${issue.task.assignee.last_name}`
-                      : "Unassigned"}
-                  </span>
-                  <span className="queue-cell">
-                    <TaskStatusPill status={issue.task.status} />
-                  </span>
-                  <span className={issue.task.overdue ? "queue-due is-overdue" : "queue-due"}>
-                    {due ? (
-                      <>
-                        <strong>{due}</strong>
-                        <small>{issue.task.overdue ? "Overdue" : "Due"}</small>
-                      </>
-                    ) : (
-                      <small>No due date</small>
-                    )}
-                  </span>
-                </span>
-              </Link>
-            );
-          })}
-        </section>
-      )}
+      ) : <MaintenanceWorkbench canManage={canManage} issues={issues} selectedId={one(query.issue)} view={view} workers={options.workers} />}
     </div>
   );
 }

@@ -14,7 +14,86 @@ import type {
   MaintenanceImpact,
   MaintenancePhotoContext,
   MaintenanceSeverity,
+  PersonalTodoScope,
+  InventoryCategory,
+  InventoryAssetCondition,
+  InventoryAssetEventType,
+  InventoryAssetStatus,
+  InventoryAssetType,
+  InventoryItemKind,
+  InventoryLocationType,
+  InventoryMovementType,
+  InventoryUnit,
+  EmployeeSex,
+  EmployeeFileType,
 } from "@/types/database";
+
+export const EMPLOYEE_SEXES: readonly EmployeeSex[] = ["female", "male", "diverse", "not_specified"];
+export const EMPLOYEE_SEX_LABELS: Record<EmployeeSex, string> = {
+  female: "Female",
+  male: "Male",
+  diverse: "Diverse",
+  not_specified: "Not specified",
+};
+export const EMPLOYEE_FILE_TYPES: readonly EmployeeFileType[] = [
+  "residence_permit", "proof_of_accommodation", "bank_details", "other",
+];
+export const EMPLOYEE_FILE_TYPE_LABELS: Record<EmployeeFileType, string> = {
+  profile_photo: "Profile photo",
+  residence_permit: "Residence permit",
+  proof_of_accommodation: "Proof of accommodation",
+  bank_details: "Bank details",
+  other: "Other document",
+};
+
+export const INVENTORY_CATEGORIES: readonly InventoryCategory[] = [
+  "linen_bedding", "towels", "guest_consumables", "cleaning_supplies",
+  "housekeeping_equipment", "kitchen_inventory", "bathroom_inventory",
+  "furniture_apartment_equipment", "electronics_appliances", "maintenance_stock",
+  "keys_access", "safety_equipment", "laundry_stock", "welcome_guest_items",
+  "office_staff_supplies", "other",
+];
+export const INVENTORY_CATEGORY_LABELS: Record<InventoryCategory, string> = {
+  linen_bedding: "Linen & bedding", towels: "Towels", guest_consumables: "Guest consumables",
+  cleaning_supplies: "Cleaning supplies", housekeeping_equipment: "Housekeeping equipment",
+  kitchen_inventory: "Kitchen inventory", bathroom_inventory: "Bathroom inventory",
+  furniture_apartment_equipment: "Furniture & apartment equipment",
+  electronics_appliances: "Electronics & appliances", maintenance_stock: "Maintenance stock",
+  keys_access: "Keys & access", safety_equipment: "Safety equipment", laundry_stock: "Laundry stock",
+  welcome_guest_items: "Welcome / guest items", office_staff_supplies: "Office / staff supplies", other: "Other",
+};
+export const INVENTORY_ITEM_KINDS: readonly InventoryItemKind[] = ["consumable", "reusable"];
+export const INVENTORY_ITEM_KIND_LABELS: Record<InventoryItemKind, string> = { consumable: "Consumable stock", reusable: "Reusable pooled stock" };
+export const INVENTORY_UNITS: readonly InventoryUnit[] = [
+  "each", "pack", "box", "bottle", "roll", "litre", "kilogram",
+];
+export const INVENTORY_UNIT_LABELS: Record<InventoryUnit, string> = {
+  each: "Each", pack: "Pack", box: "Box", bottle: "Bottle", roll: "Roll",
+  litre: "Litre", kilogram: "Kilogram",
+};
+export const INVENTORY_MOVEMENT_TYPES: readonly InventoryMovementType[] = ["received", "consumed", "correction"];
+export const INVENTORY_MOVEMENT_LABELS: Record<InventoryMovementType, string> = {
+  received: "Stock received", consumed: "Stock used", correction: "Correction",
+  transfer_out: "Transferred out", transfer_in: "Transferred in",
+};
+export const INVENTORY_LOCATION_TYPES: readonly InventoryLocationType[] = ["central_store", "housekeeping_store", "maintenance_store", "laundry", "apartment", "employee", "repair", "retired", "other"];
+export const INVENTORY_LOCATION_TYPE_LABELS: Record<InventoryLocationType, string> = {
+  central_store: "Central warehouse", housekeeping_store: "Housekeeping store", maintenance_store: "Maintenance store",
+  laundry: "Laundry", apartment: "Apartment", employee: "Assigned employee", repair: "Repair", retired: "Retired / disposal", other: "Other",
+};
+export const INVENTORY_ASSET_TYPES: readonly InventoryAssetType[] = ["equipment", "appliance", "furniture", "safety", "key_access", "other"];
+export const INVENTORY_ASSET_TYPE_LABELS: Record<InventoryAssetType, string> = { equipment: "Equipment", appliance: "Appliance", furniture: "Furniture", safety: "Safety equipment", key_access: "Key / access item", other: "Other asset" };
+export const INVENTORY_ASSET_CONDITIONS: readonly InventoryAssetCondition[] = ["new", "good", "fair", "poor", "damaged"];
+export const INVENTORY_ASSET_CONDITION_LABELS: Record<InventoryAssetCondition, string> = { new: "New", good: "Good", fair: "Fair", poor: "Poor", damaged: "Damaged" };
+export const INVENTORY_ASSET_STATUSES: readonly InventoryAssetStatus[] = ["available", "assigned", "in_repair", "lost", "retired"];
+export const INVENTORY_ASSET_STATUS_LABELS: Record<InventoryAssetStatus, string> = { available: "Available", assigned: "Assigned", in_repair: "In repair", lost: "Lost", retired: "Retired" };
+export const INVENTORY_ASSET_EVENT_LABELS: Record<InventoryAssetEventType, string> = { registered: "Registered", assigned: "Assigned", returned: "Returned", moved: "Moved", condition_changed: "Condition updated", sent_to_repair: "Sent to repair", returned_from_repair: "Returned from repair", reported_lost: "Reported lost", retired: "Retired" };
+
+export const PERSONAL_TODO_SCOPES: readonly PersonalTodoScope[] = ["company", "personal"];
+export const PERSONAL_TODO_SCOPE_LABELS: Record<PersonalTodoScope, string> = {
+  company: "Company",
+  personal: "Personal",
+};
 
 export const MAINTENANCE_CATEGORIES: readonly MaintenanceCategory[] = [
   "plumbing", "electrical", "heating_cooling", "appliance", "furniture", "access_lock",

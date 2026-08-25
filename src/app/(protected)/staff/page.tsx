@@ -87,7 +87,11 @@ export default async function StaffPage() {
                 key={employee.id}
               >
                 <span className="person-cell">
-                  <span className="avatar" aria-hidden="true">
+                  <span
+                    className={employee.profilePhotoUrl ? "avatar staff-avatar has-photo" : "avatar staff-avatar"}
+                    style={employee.profilePhotoUrl ? { backgroundImage: `url("${employee.profilePhotoUrl}")` } : undefined}
+                    aria-hidden="true"
+                  >
                     {initials(employee.first_name, employee.last_name)}
                   </span>
                   <span className="queue-primary">

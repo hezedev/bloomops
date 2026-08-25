@@ -21,7 +21,7 @@ export async function createClient() {
             cookieStore.set(name, value, options);
           }
         } catch {
-          // Server Components cannot write cookies. The root Proxy refreshes
+          // Server Components cannot write cookies. The request middleware refreshes
           // sessions and writes refreshed cookies to the response instead.
         }
       },

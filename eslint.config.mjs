@@ -9,8 +9,11 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".open-next/**",
+    ".wrangler/**",
     "out/**",
     "build/**",
+    "dist/**",
     "next-env.d.ts",
     // Generated Playwright output, including trace viewer bundles written on failure.
     "playwright-report/**",

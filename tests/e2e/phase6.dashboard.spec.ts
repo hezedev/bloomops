@@ -176,6 +176,10 @@ test.describe.serial("Phase 6 management dashboard", () => {
   });
 
   test("attention items link to the underlying record and status counts drill down", async ({ page }) => {
+    // This scenario intentionally visits five server-rendered routes. A clean
+    // `next dev` run may compile several of them on demand, so retain strict
+    // per-action expectations while allowing the full journey extra time.
+    test.slow();
     await page.setViewportSize({ width: 1440, height: 1000 });
     await loginToOverview(page, accounts.manager);
 
@@ -252,7 +256,9 @@ test.describe.serial("Phase 6 management dashboard", () => {
     await loginToOverview(page, accounts.cleaner);
 
     await expect(page.getByRole("heading", { name: "My active work" })).toBeVisible();
-    await expect(page.getByText("My day")).toBeVisible();
+    await expect(page.getByText("Housekeeping shift")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open housekeeping" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Report a repair" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Needs attention" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Working now" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Quick actions" })).toHaveCount(0);

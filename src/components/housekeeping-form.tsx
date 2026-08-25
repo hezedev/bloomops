@@ -10,7 +10,7 @@ import type { Apartment, CleaningType, Employee, HousekeepingChecklistTemplate, 
 
 type TemplateOption = HousekeepingChecklistTemplate & { items: HousekeepingChecklistTemplateItem[] };
 
-export function HousekeepingForm({ apartments, cleaners, templates }: { apartments: Apartment[]; cleaners: Employee[]; templates: TemplateOption[] }) {
+export function HousekeepingForm({ apartments, cleaners, templates, initialApartmentId }: { apartments: Apartment[]; cleaners: Employee[]; templates: TemplateOption[]; initialApartmentId?: string }) {
   const [state, formAction] = useActionState(createHousekeepingJobAction, INITIAL_FORM_STATE);
   const [cleaningType, setCleaningType] = useState<CleaningType>("checkout");
   const matchingTemplates = useMemo(() => templates.filter((template) => template.cleaning_type === cleaningType), [cleaningType, templates]);
@@ -19,7 +19,7 @@ export function HousekeepingForm({ apartments, cleaners, templates }: { apartmen
   return (
     <form className="panel record-form" action={formAction}>
       <div className="form-grid">
-        <div className="field-group"><label htmlFor="apartment_id">Apartment</label><select id="apartment_id" name="apartment_id" required defaultValue=""><option value="" disabled>Choose apartment</option>{apartments.map((apartment) => <option key={apartment.id} value={apartment.id}>{apartment.name} · {apartment.status.replaceAll("_", " ")}</option>)}</select>{state.fieldErrors?.apartment_id?.map((error) => <small className="field-error" key={error}>{error}</small>)}</div>
+        <div className="field-group"><label htmlFor="apartment_id">Apartment</label><select id="apartment_id" name="apartment_id" required defaultValue={apartments.some((apartment) => apartment.id === initialApartmentId) ? initialApartmentId : ""}><option value="" disabled>Choose apartment</option>{apartments.map((apartment) => <option key={apartment.id} value={apartment.id}>{apartment.name} · {apartment.status.replaceAll("_", " ")}</option>)}</select>{state.fieldErrors?.apartment_id?.map((error) => <small className="field-error" key={error}>{error}</small>)}</div>
         <div className="field-group"><label htmlFor="cleaning_type">Cleaning type</label><select id="cleaning_type" name="cleaning_type" value={cleaningType} onChange={(event) => setCleaningType(event.target.value as CleaningType)}>{CLEANING_TYPES.map((type) => <option key={type} value={type}>{CLEANING_TYPE_LABELS[type]}</option>)}</select></div>
         <div className="field-group"><label htmlFor="template_id">Checklist template</label><select key={cleaningType} id="template_id" name="template_id" required defaultValue={selected?.id}>{matchingTemplates.map((template) => <option key={template.id} value={template.id}>{template.name} · {template.items.length} steps</option>)}</select></div>
         <div className="field-group"><label htmlFor="assigned_employee_id">Assigned cleaner</label><select id="assigned_employee_id" name="assigned_employee_id" defaultValue=""><option value="">Unassigned</option>{cleaners.map((cleaner) => <option key={cleaner.id} value={cleaner.id}>{cleaner.first_name} {cleaner.last_name}</option>)}</select></div>

@@ -21,7 +21,7 @@ export function ApartmentCard({ apartment }: { apartment: ApartmentBoardEntry })
 
   return (
     <Link
-      className={`apartment-card status-edge-${apartment.status}${apartment.is_active ? "" : " is-inactive"}`}
+      className={`apartment-card room-status-${apartment.status}${cleaning ? " has-cleaning" : ""}${maintenance ? " has-maintenance" : ""}${apartment.is_active ? "" : " is-inactive"}`}
       href={`/apartments/${apartment.id}`}
     >
       <span className="apartment-card-head">

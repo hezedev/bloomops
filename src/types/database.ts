@@ -28,7 +28,43 @@ export type EmployeeDepartment =
   | "maintenance"
   | "operations";
 
+export type EmployeeSex = "female" | "male" | "diverse" | "not_specified";
+export type EmployeeFileType =
+  | "profile_photo"
+  | "residence_permit"
+  | "proof_of_accommodation"
+  | "bank_details"
+  | "other";
+
 export type TaskPriority = "low" | "normal" | "high" | "urgent";
+
+export type PersonalTodoScope = "company" | "personal";
+
+export type InventoryCategory =
+  | "linen_bedding"
+  | "towels"
+  | "guest_consumables"
+  | "cleaning_supplies"
+  | "housekeeping_equipment"
+  | "kitchen_inventory"
+  | "bathroom_inventory"
+  | "furniture_apartment_equipment"
+  | "electronics_appliances"
+  | "maintenance_stock"
+  | "keys_access"
+  | "safety_equipment"
+  | "laundry_stock"
+  | "welcome_guest_items"
+  | "office_staff_supplies"
+  | "other";
+export type InventoryUnit = "each" | "pack" | "box" | "bottle" | "roll" | "litre" | "kilogram";
+export type InventoryMovementType = "received" | "consumed" | "correction" | "transfer_out" | "transfer_in";
+export type InventoryItemKind = "consumable" | "reusable";
+export type InventoryLocationType = "central_store" | "housekeeping_store" | "maintenance_store" | "laundry" | "apartment" | "employee" | "repair" | "retired" | "other";
+export type InventoryAssetType = "equipment" | "appliance" | "furniture" | "safety" | "key_access" | "other";
+export type InventoryAssetCondition = "new" | "good" | "fair" | "poor" | "damaged";
+export type InventoryAssetStatus = "available" | "assigned" | "in_repair" | "lost" | "retired";
+export type InventoryAssetEventType = "registered" | "assigned" | "returned" | "moved" | "condition_changed" | "sent_to_repair" | "returned_from_repair" | "reported_lost" | "retired";
 
 export type TaskStatus =
   | "todo"
@@ -106,9 +142,25 @@ export type Employee = {
   job_title: string;
   is_active: boolean;
   start_date: string | null;
+  date_of_birth: string | null;
+  nationality: string | null;
+  sex: EmployeeSex | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type EmployeeFile = {
+  id: string;
+  employee_id: string;
+  file_type: EmployeeFileType;
+  label: string | null;
+  storage_path: string;
+  file_name: string;
+  mime_type: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+  size_bytes: number;
+  uploaded_by: string;
+  created_at: string;
 };
 
 export type Task = {
@@ -129,6 +181,118 @@ export type Task = {
   is_archived: boolean;
   created_at: string;
   updated_at: string;
+};
+
+export type PersonalTodo = {
+  id: string;
+  owner_id: string;
+  title: string;
+  notes: string | null;
+  scope: PersonalTodoScope;
+  due_on: string | null;
+  is_completed: boolean;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type InventoryItem = {
+  id: string;
+  name: string;
+  sku: string;
+  category: InventoryCategory;
+  item_kind: InventoryItemKind;
+  unit: InventoryUnit;
+  storage_location: string | null;
+  default_location_id: string | null;
+  current_quantity: number;
+  reorder_level: number;
+  notes: string | null;
+  is_active: boolean;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type InventoryMovement = {
+  id: number;
+  item_id: string;
+  movement_type: InventoryMovementType;
+  quantity_change: number;
+  balance_after: number;
+  reason: string;
+  actor_user_id: string;
+  location_id: string | null;
+  related_location_id: string | null;
+  created_at: string;
+};
+
+export type InventoryLocation = {
+  id: string;
+  name: string;
+  location_type: InventoryLocationType;
+  apartment_id: string | null;
+  employee_id: string | null;
+  notes: string | null;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type InventoryStockBalance = {
+  item_id: string;
+  location_id: string;
+  quantity: number;
+  updated_at: string;
+};
+
+export type InventoryTransfer = {
+  id: string;
+  item_id: string;
+  from_location_id: string;
+  to_location_id: string;
+  quantity: number;
+  reason: string;
+  actor_user_id: string;
+  created_at: string;
+};
+
+export type InventoryAsset = {
+  id: string;
+  asset_tag: string;
+  name: string;
+  asset_type: InventoryAssetType;
+  category: InventoryCategory;
+  serial_number: string | null;
+  key_code: string | null;
+  access_scope: string | null;
+  condition: InventoryAssetCondition;
+  status: InventoryAssetStatus;
+  current_location_id: string | null;
+  assigned_employee_id: string | null;
+  purchase_date: string | null;
+  purchase_price: number | null;
+  warranty_expires_on: string | null;
+  notes: string | null;
+  is_active: boolean;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type InventoryAssetEvent = {
+  id: number;
+  asset_id: string;
+  event_type: InventoryAssetEventType;
+  from_location_id: string | null;
+  to_location_id: string | null;
+  from_employee_id: string | null;
+  to_employee_id: string | null;
+  condition: InventoryAssetCondition | null;
+  notes: string;
+  actor_user_id: string;
+  created_at: string;
 };
 
 export type TaskChecklistItem = {
@@ -368,6 +532,12 @@ export type Database = {
           Partial<Pick<Employee, "id" | "created_at" | "updated_at">>,
         Partial<Omit<Employee, "id" | "created_at" | "updated_at">>
       >;
+      employee_files: TableDefinition<
+        EmployeeFile,
+        Omit<EmployeeFile, "id" | "created_at"> &
+          Partial<Pick<EmployeeFile, "id" | "created_at">>,
+        Partial<Omit<EmployeeFile, "id" | "employee_id" | "uploaded_by" | "created_at">>
+      >;
       work_schedules: TableDefinition<
         WorkSchedule,
         Omit<WorkSchedule, "id" | "created_at" | "updated_at"> &
@@ -423,6 +593,32 @@ export type Database = {
           Partial<Pick<Task, "id" | "started_at" | "submitted_at" | "completed_at" | "cancelled_at" | "created_at" | "updated_at">>,
         Partial<Omit<Task, "id" | "created_by" | "created_at" | "updated_at">>
       >;
+      personal_todos: TableDefinition<
+        PersonalTodo,
+        Omit<PersonalTodo, "id" | "completed_at" | "created_at" | "updated_at"> &
+          Partial<Pick<PersonalTodo, "id" | "completed_at" | "created_at" | "updated_at">>,
+        Partial<Omit<PersonalTodo, "id" | "owner_id" | "created_at" | "updated_at">>
+      >;
+      inventory_items: TableDefinition<
+        InventoryItem,
+        Omit<InventoryItem, "id" | "current_quantity" | "created_at" | "updated_at"> &
+          Partial<Pick<InventoryItem, "id" | "current_quantity" | "created_at" | "updated_at">>,
+        Partial<Omit<InventoryItem, "id" | "current_quantity" | "created_by" | "created_at" | "updated_at">>
+      >;
+      inventory_movements: TableDefinition<InventoryMovement, never, never>;
+      inventory_locations: TableDefinition<
+        InventoryLocation,
+        Omit<InventoryLocation, "id" | "created_at" | "updated_at"> & Partial<Pick<InventoryLocation, "id" | "created_at" | "updated_at">>,
+        Partial<Pick<InventoryLocation, "name" | "notes" | "is_active">>
+      >;
+      inventory_stock_balances: TableDefinition<InventoryStockBalance, never, never>;
+      inventory_transfers: TableDefinition<InventoryTransfer, never, never>;
+      inventory_assets: TableDefinition<
+        InventoryAsset,
+        Omit<InventoryAsset, "id" | "created_at" | "updated_at"> & Partial<Pick<InventoryAsset, "id" | "created_at" | "updated_at">>,
+        Partial<Pick<InventoryAsset, "name" | "serial_number" | "key_code" | "access_scope" | "purchase_date" | "purchase_price" | "warranty_expires_on" | "notes" | "is_active">>
+      >;
+      inventory_asset_events: TableDefinition<InventoryAssetEvent, never, never>;
       task_checklist_items: TableDefinition<
         TaskChecklistItem,
         Pick<TaskChecklistItem, "task_id" | "description" | "position" | "is_required"> &
@@ -611,12 +807,77 @@ export type Database = {
         Args: { target_task_id: string; next_status: TaskStatus; transition_note?: string | null };
         Returns: undefined;
       };
+      adjust_inventory_stock: {
+        Args: {
+          target_item_id: string;
+          selected_movement_type: InventoryMovementType;
+          quantity_change: number;
+          movement_reason: string;
+        };
+        Returns: number;
+      };
+      adjust_inventory_stock_at_location: {
+        Args: {
+          target_item_id: string;
+          target_location_id: string;
+          selected_movement_type: InventoryMovementType;
+          quantity_change: number;
+          movement_reason: string;
+        };
+        Returns: number;
+      };
+      transfer_inventory_stock: {
+        Args: {
+          target_item_id: string;
+          source_location_id: string;
+          destination_location_id: string;
+          transfer_quantity: number;
+          transfer_reason: string;
+        };
+        Returns: string;
+      };
+      transition_inventory_asset: {
+        Args: {
+          target_asset_id: string;
+          next_status: InventoryAssetStatus;
+          next_condition: InventoryAssetCondition;
+          next_location_id: string | null;
+          next_employee_id: string | null;
+          transition_note: string;
+        };
+        Returns: undefined;
+      };
+      register_employee_file: {
+        Args: {
+          target_employee_id: string;
+          selected_file_type: EmployeeFileType;
+          selected_label: string;
+          selected_storage_path: string;
+          selected_file_name: string;
+          selected_mime_type: string;
+          selected_size_bytes: number;
+        };
+        Returns: { file_id: string; replaced_storage_path: string | null }[];
+      };
+      storage_employee_id: { Args: { object_name: string }; Returns: string | null };
     };
     Enums: {
       app_role: AppRole;
       apartment_status: ApartmentStatus;
       employee_department: EmployeeDepartment;
+      employee_sex: EmployeeSex;
+      employee_file_type: EmployeeFileType;
       task_priority: TaskPriority;
+      personal_todo_scope: PersonalTodoScope;
+      inventory_category: InventoryCategory;
+      inventory_unit: InventoryUnit;
+      inventory_movement_type: InventoryMovementType;
+      inventory_item_kind: InventoryItemKind;
+      inventory_location_type: InventoryLocationType;
+      inventory_asset_type: InventoryAssetType;
+      inventory_asset_condition: InventoryAssetCondition;
+      inventory_asset_status: InventoryAssetStatus;
+      inventory_asset_event_type: InventoryAssetEventType;
       task_status: TaskStatus;
       task_activity_type: TaskActivityType;
       cleaning_type: CleaningType;

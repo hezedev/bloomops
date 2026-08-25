@@ -19,6 +19,7 @@ export default async function ApartmentsPage() {
     <div className="page-shell board-shell">
       <header className="page-header">
         <div>
+          <p className="eyebrow">Live property</p>
           <h1>Apartments</h1>
           <p>
             Operational status of the property · {active} active of {apartments.length}

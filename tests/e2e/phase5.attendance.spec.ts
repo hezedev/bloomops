@@ -82,6 +82,40 @@ async function noOverflow(page: Page) {
   ).toBe(true);
 }
 
+async function ensureCleanerSchedule(workDate: string) {
+  const manager = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { error: loginError } = await manager.auth.signInWithPassword({
+    email: accounts.manager,
+    password: PASSWORD,
+  });
+  expect(loginError).toBeNull();
+
+  const { data: existing, error: readError } = await manager
+    .from("work_schedules")
+    .select("id")
+    .eq("employee_id", CLEANER_EMPLOYEE_ID)
+    .eq("work_date", workDate)
+    .eq("status", "scheduled")
+    .maybeSingle();
+  expect(readError).toBeNull();
+
+  if (!existing) {
+    const { error: createError } = await manager.rpc("create_work_schedule", {
+      target_employee_id: CLEANER_EMPLOYEE_ID,
+      target_date: workDate,
+      start_local: "08:00",
+      end_local: "16:00",
+      break_minutes: 30,
+      schedule_notes: "Playwright midnight-safe attendance fixture.",
+    });
+    expect(createError).toBeNull();
+  }
+
+  await manager.auth.signOut();
+}
+
 test.describe.serial("Phase 5 attendance", () => {
   test.beforeAll(async () => {
     // Build this suite's own board fixtures. Phase 1 deletes and restores every
@@ -238,6 +272,13 @@ test.describe.serial("Phase 5 attendance", () => {
   });
 
   test("employee completes the mobile clock, break, and clock-out workflow", async ({ page }) => {
+    // The complete browser suite can straddle midnight in Europe/Vienna. Keep
+    // both possible business dates scheduled so a correct date rollover does
+    // not turn this workflow into unscheduled work midway through the test.
+    const workflowDay = viennaDate();
+    await ensureCleanerSchedule(workflowDay);
+    await ensureCleanerSchedule(addDaysISO(workflowDay, 1));
+
     await page.setViewportSize({ width: 390, height: 844 });
     await loginToOverview(page, accounts.cleaner);
     await page.goto("/attendance");
@@ -270,7 +311,8 @@ test.describe.serial("Phase 5 attendance", () => {
       .from("attendance_sessions")
       .select("status, clocked_in_at, clocked_out_at")
       .eq("employee_id", CLEANER_EMPLOYEE_ID)
-      .eq("work_date", today)
+      .order("clocked_in_at", { ascending: false })
+      .limit(1)
       .single();
     expect(session?.status).toBe("closed");
     expect(new Date(session!.clocked_out_at!).getTime()).toBeGreaterThan(new Date(session!.clocked_in_at).getTime());
@@ -316,6 +358,9 @@ test.describe.serial("Phase 5 attendance", () => {
   });
 
   test("employees cannot reach manager attendance screens or a coworker record", async ({ page }) => {
+    // This security journey deliberately crosses several protected routes and
+    // two identities, including redirect-only pages compiled on first use.
+    test.slow();
     await page.setViewportSize({ width: 390, height: 844 });
     await loginToOverview(page, accounts.cleaner);
 

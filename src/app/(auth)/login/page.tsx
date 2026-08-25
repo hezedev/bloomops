@@ -29,7 +29,7 @@ export default async function LoginPage() {
         <div className="login-card">
           <p className="eyebrow">Welcome back</p>
           <h2>Sign in to Bloom Ops</h2>
-          <p>Use the email and password provided by your administrator.</p>
+          <p>Use the email or username and password provided by your administrator.</p>
           {!configured && (
             <div className="notice notice-warning" role="status">
               <strong>Setup required.</strong> Add the two Supabase values from <code>.env.example</code> to <code>.env.local</code> before signing in.

@@ -2,12 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { transitionMaintenanceAction, updateMaintenanceIssueAction } from "@/app/(protected)/maintenance/actions";
-import { deleteTaskAttachmentAction } from "@/app/(protected)/tasks/actions";
+import {
+  deleteChecklistItemAction,
+  deleteTaskAttachmentAction,
+  setChecklistItemAction,
+} from "@/app/(protected)/tasks/actions";
 import { MaintenanceWorkForm } from "@/components/maintenance-work-form";
 import { SavedBanner } from "@/components/saved-banner";
-import { AttachmentForm, CommentForm } from "@/components/task-interactions";
+import { AddChecklistItemForm, AttachmentForm, CommentForm } from "@/components/task-interactions";
 import { TaskPriorityPill, TaskStatusPill } from "@/components/task-status";
-import { ActivityTimeline, EvidenceList, SectionHead } from "@/components/workflow-ui";
+import { ActivityTimeline, ChecklistProgress, EvidenceList, SectionHead } from "@/components/workflow-ui";
 import { ConfirmSubmitButton, SubmitButton } from "@/components/submit-button";
 import { requireActiveUser } from "@/lib/auth/dal";
 import { canManageOperations } from "@/lib/domain/authorization";
@@ -67,10 +71,13 @@ export default async function MaintenanceDetailPage({
       ? allowedTaskTransitions(task.status, canManage ? "management" : "assigned_employee")
       : [];
   const canRecordWork = canManage || (isAssignedWorker && ["in_progress", "rejected"].includes(task.status));
+  const canEditChecklist = canManage && ["todo", "rejected"].includes(task.status);
+  const canCheck = task.status === "in_progress" && (canManage || isAssignedWorker);
   const saved = typeof query.saved === "string" ? query.saved : undefined;
   const rejection =
     task.status === "rejected" ? [...task.comments].reverse().find((comment) => comment.body.trim()) : undefined;
   const repairPhotos = task.attachments.filter((item) => item.maintenance_context === "repaired_condition").length;
+  const checklistDone = task.checklist.filter((item) => item.is_completed).length;
   const currentStep = WORKFLOW_STEPS.findIndex((step) => step.match.includes(task.status));
   const primary = transitions.filter((status) => !SECONDARY.includes(status) && status !== "rejected");
   const secondary = transitions.filter((status) => SECONDARY.includes(status));
@@ -255,6 +262,45 @@ export default async function MaintenanceDetailPage({
                   <p>{issue.resolution_summary || "No resolution recorded."}</p>
                 </div>
               </dl>
+            )}
+          </section>
+
+          <section className="panel maintenance-checklist-panel">
+            <SectionHead eyebrow="Repair procedure" title="Checklist" meta={`${checklistDone}/${task.checklist.length}`} />
+            {task.checklist.length === 0 ? (
+              <p className="section-empty">No repair checklist has been added.</p>
+            ) : (
+              <>
+                <ChecklistProgress completed={checklistDone} total={task.checklist.length} />
+                <div className="checklist-list">
+                  {task.checklist.map((item) => (
+                    <div className={item.is_completed ? "checklist-row is-complete" : "checklist-row"} key={item.id}>
+                      <form action={setChecklistItemAction.bind(null, task.id, item.id, !item.is_completed)}>
+                        <button
+                          aria-label={`${item.is_completed ? "Reopen" : "Complete"} ${item.description}`}
+                          className="check-button"
+                          disabled={!canCheck}
+                          type="submit"
+                        >
+                          {item.is_completed ? "✓" : ""}
+                        </button>
+                      </form>
+                      <span>{item.description}{!item.is_required && <small>Optional</small>}</span>
+                      {canEditChecklist && (
+                        <form action={deleteChecklistItemAction.bind(null, task.id, item.id)}>
+                          <ConfirmSubmitButton className="text-button text-danger" confirmMessage="Remove this checklist item?">
+                            Remove
+                          </ConfirmSubmitButton>
+                        </form>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {canEditChecklist && <AddChecklistItemForm taskId={task.id} />}
+            {!canCheck && task.checklist.length > 0 && (
+              <p className="section-help">Technicians complete repair steps while the work order is in progress.</p>
             )}
           </section>
 

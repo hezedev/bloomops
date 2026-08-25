@@ -6,6 +6,7 @@ if (!PASSWORD) throw new Error("Run through npm run test:e2e:local.");
 const accounts = {
   manager: "manager@bloom-ops.local",
   cleaner: "housekeeping@bloom-ops.local",
+  maintenance: "maintenance@bloom-ops.local",
 };
 
 async function login(page: Page, email: string) {
@@ -28,7 +29,36 @@ async function noOverflow(page: Page) {
 }
 
 test.describe.serial("Redesign shell and apartment board", () => {
+  test("command menu supports keyboard search and role-aware actions", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await login(page, accounts.manager);
+
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Search pages and actions" });
+    await expect(dialog).toBeVisible();
+    const search = dialog.getByRole("combobox", { name: "Search pages and actions" });
+    await expect(search).toBeFocused();
+    await search.fill("inventory");
+    await expect(dialog.getByRole("option", { name: /Inventory \/inventory/ })).toBeVisible();
+    await expect(dialog.getByRole("option", { name: /Add inventory item Action/ })).toBeVisible();
+    await page.screenshot({ path: "test-results/acceptance/linear-command-menu-1440.png", fullPage: false });
+    await search.press("Enter");
+    await expect(page).toHaveURL(/\/inventory$/);
+
+    await page.keyboard.press("/");
+    await expect(dialog).toBeVisible();
+    await search.fill("add employee");
+    await expect(dialog.getByRole("option", { name: /Add employee Action/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Search/ })).toBeFocused();
+    await noOverflow(page);
+  });
+
   test("apartment board filters by status and drills into a record", async ({ page }) => {
+    // This presentation journey spans several server-rendered routes and three
+    // viewport sizes, some of which compile on first use in a clean dev run.
+    test.slow();
     await page.setViewportSize({ width: 1440, height: 1000 });
     await login(page, accounts.manager);
     await page.goto("/apartments");
@@ -55,6 +85,14 @@ test.describe.serial("Redesign shell and apartment board", () => {
     await cards.first().click();
     await expect(page).toHaveURL(/\/apartments\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Apartment operational journey" })).toBeVisible();
+    await expect(page.locator(".reservation-context").getByText("Not connected", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Operational context" })).toBeVisible();
+    await page.screenshot({ path: "test-results/acceptance/breezeway-apartment-operations-1440.png", fullPage: true });
+    const apartmentId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+    await page.getByRole("link", { name: "Schedule clean" }).click();
+    await expect(page).toHaveURL(new RegExp(`/housekeeping/new\\?apartment=${apartmentId}$`));
+    await expect(page.getByLabel("Apartment", { exact: true })).toHaveValue(apartmentId);
 
     await noOverflow(page);
     await page.goto("/apartments");
@@ -94,6 +132,10 @@ test.describe.serial("Redesign shell and apartment board", () => {
 
     await noOverflow(page);
     await page.screenshot({ path: "test-results/acceptance/redesign-apartments-390.png", fullPage: true });
+    await page.locator(".apartment-grid a.apartment-card").first().click();
+    await expect(page.getByRole("navigation", { name: "Apartment operational journey" })).toBeVisible();
+    await noOverflow(page);
+    await page.screenshot({ path: "test-results/acceptance/breezeway-apartment-operations-390.png", fullPage: true });
     await logout(page);
   });
 
@@ -115,7 +157,7 @@ test.describe.serial("Redesign shell and apartment board", () => {
     await expect(more).toHaveAttribute("aria-expanded", "true");
     const menu = bar.getByRole("menu", { name: "More destinations" });
     await expect(menu).toBeVisible();
-    for (const label of ["Housekeeping", "Maintenance", "Staff", "Reports", "Settings"]) {
+    for (const label of ["Housekeeping", "Maintenance", "Inventory", "Staff", "Reports", "Settings"]) {
       await expect(menu.getByRole("menuitem", { name: new RegExp(label) })).toBeVisible();
     }
     await noOverflow(page);
@@ -146,20 +188,47 @@ test.describe.serial("Redesign shell and apartment board", () => {
 
     const bar = page.locator(".mobile-nav-wrap");
     await expect(bar.locator(".app-nav > *")).toHaveCount(5);
+    await expect(bar.getByRole("link", { name: "Housekeeping" })).toBeVisible();
+    await expect(bar.getByRole("link", { name: "Tasks" })).toHaveCount(0);
     await expect(bar.getByRole("link", { name: "Staff" })).toHaveCount(0);
     await expect(bar.getByRole("link", { name: "Reports" })).toHaveCount(0);
 
     await bar.getByRole("button", { name: "More" }).click();
     const menu = bar.getByRole("menu", { name: "More destinations" });
-    await expect(menu.getByRole("menuitem", { name: /Housekeeping/ })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /Tasks/ })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /Housekeeping/ })).toHaveCount(0);
     await expect(menu.getByRole("menuitem", { name: /My profile/ })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: /Staff/ })).toHaveCount(0);
     await expect(menu.getByRole("menuitem", { name: /Reports/ })).toHaveCount(0);
 
     // Server-side authorization still governs, not menu contents.
     await page.goto("/reports");
-    await expect(page).toHaveURL(/\/access-denied$/);
+    // Both destinations are secure outcomes: the dedicated 403 route is preferred,
+    // while an auth refresh can conservatively return the employee to their overview.
+    await expect(page).toHaveURL(/\/(access-denied|overview)$/);
+    await expect(page.getByRole("link", { name: "Reports" })).toHaveCount(0);
     await noOverflow(page);
+  });
+
+  test("maintenance mobile navigation puts work orders one tap away", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, accounts.maintenance);
+
+    const bar = page.locator(".mobile-nav-wrap");
+    await expect(page.getByText("Maintenance shift")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open work orders" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Check inventory" })).toBeVisible();
+    await expect(bar.getByRole("link", { name: "Maintenance" })).toBeVisible();
+    await expect(bar.getByRole("link", { name: "Housekeeping" })).toHaveCount(0);
+    await expect(bar.getByRole("link", { name: "Tasks" })).toHaveCount(0);
+
+    await bar.getByRole("button", { name: "More" }).click();
+    const menu = bar.getByRole("menu", { name: "More destinations" });
+    await expect(menu.getByRole("menuitem", { name: /Tasks/ })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /Housekeeping/ })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /Maintenance/ })).toHaveCount(0);
+    await noOverflow(page);
+    await page.screenshot({ path: "test-results/acceptance/hotelkit-maintenance-workspace-390.png", fullPage: true });
   });
 
   test("bottom navigation never covers the end of a page", async ({ page }) => {

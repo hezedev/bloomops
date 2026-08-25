@@ -11,7 +11,7 @@ export async function loginAction(
   formData: FormData,
 ): Promise<FormState> {
   const parsed = loginSchema.safeParse({
-    email: formData.get("email"),
+    identifier: formData.get("identifier"),
     password: formData.get("password"),
   });
 
@@ -28,11 +28,25 @@ export async function loginAction(
     };
   }
 
+  const configuredAlias = process.env.BLOOM_OPS_LOGIN_ALIAS?.trim();
+  const configuredAliasEmail = process.env.BLOOM_OPS_LOGIN_ALIAS_EMAIL?.trim();
+  const email = configuredAlias && configuredAliasEmail &&
+    parsed.data.identifier.localeCompare(configuredAlias, undefined, { sensitivity: "accent" }) === 0
+    ? configuredAliasEmail
+    : parsed.data.identifier;
+
+  if (!email.includes("@")) {
+    return { message: "The email, username, or password is incorrect." };
+  }
+
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password: parsed.data.password,
+  });
 
   if (error || !data.user) {
-    return { message: "The email or password is incorrect." };
+    return { message: "The email, username, or password is incorrect." };
   }
 
   const { data: profile, error: profileError } = await supabase
