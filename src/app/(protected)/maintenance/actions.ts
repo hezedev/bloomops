@@ -19,13 +19,15 @@ function revalidateMaintenance(taskId: string, apartmentId?: string | null) {
   if (apartmentId) revalidatePath(`/apartments/${apartmentId}`);
 }
 
-function errorMessage(message?: string) {
+function errorMessage(message?: string, operation: "report" | "update" = "update") {
   if (message?.includes("Critical maintenance")) return "Critical issues require high or urgent task priority.";
   if (message?.includes("active maintenance employee")) return "Choose an active maintenance employee.";
+  if (message?.includes("active apartment")) return "Choose an active apartment.";
+  if (message?.includes("Bloom apartment category") || message?.includes("apartments_bloom_category")) return "This apartment needs a confirmed Bloom category before its operational status can change.";
   if (message?.includes("resolution summary")) return "Add a repair resolution summary before review.";
   if (message?.includes("repaired-condition")) return "Add repaired-condition evidence before review.";
   if (message?.includes("internal location")) return "Choose an apartment or describe the internal location.";
-  return "The maintenance issue could not be updated. Try again.";
+  return operation === "report" ? "The maintenance issue could not be reported. Try again." : "The maintenance issue could not be updated. Try again.";
 }
 
 function issueValues(formData: FormData) {
@@ -57,7 +59,10 @@ export async function createMaintenanceIssueAction(_previous: FormState, formDat
     assigned_maintenance_id: parsed.data.assigned_employee_id,
     task_due_at: databaseDate(parsed.data.due_at), housekeeping_source_id: parsed.data.source_housekeeping_job_id,
   });
-  if (error || !taskId) return { message: errorMessage(error?.message) };
+  if (error || !taskId) {
+    console.error("Maintenance report failed", { code: error?.code, message: error?.message });
+    return { message: errorMessage(error?.message, "report") };
+  }
   revalidateMaintenance(taskId, parsed.data.apartment_id);
   redirect(`/maintenance/${taskId}?saved=reported`);
 }

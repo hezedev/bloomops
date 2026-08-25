@@ -488,6 +488,8 @@ Validation completed on 2026-08-25. TypeScript, ESLint, **94/94 unit tests**, th
 
 Production follow-up on 2026-08-25 applied migration `202608250002` to the linked hosted database and confirmed the local and remote migration ledgers match. Vercel deployment `dpl_sKeHv7SmppkpT3DW8h9khTPDAxhc` completed successfully and was aliased to `https://bloom-living-ops.vercel.app`. The live login returned **200** without setup or environment text, and the signed-out apartment-standards route correctly returned **307** to login.
 
+Maintenance compatibility follow-up on 2026-08-25 replaces the `NOT VALID` apartment-category check with insert/category-update trigger enforcement. PostgreSQL evaluates a `NOT VALID` check when any column on a historical row changes, so an operational status update could be rejected solely because that apartment still had an older free-text category. New apartments and explicit category edits remain restricted to Studio, Premium, or Superior, while housekeeping and maintenance may safely update the status of legacy rows until management confirms their real category. Maintenance intake now distinguishes reporting failures from later update failures and records the database error in server logs for diagnosis without exposing internals to staff.
+
 **Commit SHA:** Pending (changes remain uncommitted).
 
 ## Post-Phase 6 enhancement — Housekeeping Quality Assurance
