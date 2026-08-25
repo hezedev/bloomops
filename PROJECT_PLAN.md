@@ -354,6 +354,20 @@ Validation completed on 2026-08-24. A disposable isolated Supabase stack applied
 
 **Commit SHA:** Pending (changes remain uncommitted).
 
+## Post-Phase 6 enhancement — Bloom Apartment Categories
+
+**Status:** COMPLETE
+
+Replaced free-text apartment-type entry with Bloom Living's three published categories: **Studio**, **Premium**, and **Superior**. Managers now choose a controlled category when creating or editing an apartment, apartment details use the same terminology, and the live apartment board adds a category filter with current counts alongside its operational-status controls. Search continues to include category names.
+
+Migration `202608250001` adds a database check for new and updated records. The constraint is intentionally `NOT VALID`, so historical free-text records are preserved and clearly require a manager to choose the correct real category rather than being silently guessed or rewritten. Fresh development seed records now use the Bloom categories.
+
+Validation completed on 2026-08-25. TypeScript, ESLint, **94/94 unit tests**, the Next.js Webpack production build, migration syntax in a rolled-back PostgreSQL transaction, and `git diff --check` passed. The standard Turbopack build encountered the repository's documented sandbox restriction when its CSS helper attempted to bind a local port; the supported Webpack build completed successfully. The focused apartment browser test was updated for category selection and filtering but was not run because the existing local Supabase database container is unhealthy.
+
+Production follow-up on 2026-08-25 restored the Vercel Supabase connection and Gertraud username mapping after project relinking had left the deployment without environment values. The login fallback no longer exposes developer setup instructions or environment filenames. TypeScript, ESLint, **94/94 unit tests**, the Webpack production build, and `git diff --check` passed; the refreshed Vercel deployment reported Ready, `/login` returned **200** without any setup/configuration warning, and protected `/overview` correctly returned a redirect to sign-in.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
 ## Post-Phase 6 enhancement — Location-Aware Inventory and Asset Custody
 
 **Status:** COMPLETE
@@ -457,6 +471,22 @@ Added a responsive inventory module at `/inventory` for housekeeping, maintenanc
 Stock balances cannot be edited directly. The `adjust_inventory_stock` database workflow locks the item, prevents negative stock, updates the balance atomically, and appends an immutable movement containing its type, signed quantity, resulting balance, reason, actor, and timestamp. Row Level Security permits active staff reads while reserving catalog and adjustment writes for active Owner/Admin and Manager users; anonymous and inactive users have no access. Item changes also flow into the existing audit log.
 
 Validation completed on 2026-08-24. A disposable isolated Supabase stack applied all eight migrations plus seed data from scratch, public-schema lint reported no errors, and all **276/276 pgTAP assertions** passed across eight files, including **27/27 inventory authorization and balance-integrity checks**. Domain tests passed **88/88**. Focused Playwright coverage passed **2/2**, exercising Gertraud's create/receive/consume/low-stock workflow, immutable visible history, employee read access, employee adjustment denial, and horizontal-overflow checks at 1440px and 390px. ESLint, TypeScript, the Webpack production build, and `git diff --check` passed. The initial sandboxed build could not reach Google Fonts; the approved network-enabled retry compiled successfully and included `/inventory`, `/inventory/new`, and `/inventory/[id]`.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
+## Post-Phase 6 enhancement — Apartment Inventory Standards
+
+**Status:** COMPLETE
+
+Added Bloom-specific apartment inventory without mixing it into the existing warehouse-stock or individually tracked asset ledgers. A seeded catalog now organizes expected contents by Bedroom, Living area, Kitchen, Bathroom, Laundry, Cleaning, Guest consumables, Electronics, Safety, Access & keys, Balcony/outdoor, Pet equipment, Maintenance, and Property/building, with explicit fixed-asset, reusable, consumable, maintenance-part, and safety/access classifications.
+
+Management can define one complete expected setup for Studio, Premium, or Superior apartments and create a full apartment-specific override only when a room differs. The system deliberately does not guess real quantities. Each apartment record links to a responsive turnover workspace where management and housekeeping count what is physically present; missing quantities are calculated against the standard, and damaged or replacement-needed quantities plus notes are recorded explicitly. Every submitted check is an immutable dated snapshot, so later standard changes cannot rewrite inspection history.
+
+Migration `202608250002` enforces manager-only standard replacement, active management/housekeeping check creation, complete-result validation, quantity integrity, immutable check history, active-user reads, anonymous denial, and audit logging for catalog and standard changes. The application exposes apartment standards from the main Inventory module and from each apartment's related operations.
+
+Validation completed on 2026-08-25. TypeScript, ESLint, **94/94 unit tests**, the Next.js Webpack production build, the linked migration dry-run, and `git diff --check` passed. The standard Turbopack build encountered the repository's documented sandbox restriction when its CSS helper attempted to bind a local port; the supported Webpack build completed successfully. The existing local Supabase container is unhealthy, so production migration application and live-route verification are recorded in the deployment follow-up.
+
+Production follow-up on 2026-08-25 applied migration `202608250002` to the linked hosted database and confirmed the local and remote migration ledgers match. Vercel deployment `dpl_sKeHv7SmppkpT3DW8h9khTPDAxhc` completed successfully and was aliased to `https://bloom-living-ops.vercel.app`. The live login returned **200** without setup or environment text, and the signed-out apartment-standards route correctly returned **307** to login.
 
 **Commit SHA:** Pending (changes remain uncommitted).
 

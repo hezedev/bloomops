@@ -90,7 +90,7 @@ test("owner/admin completes apartment and staff CRUD lifecycle", async ({ page }
   await expect(page.getByRole("heading", { name: "Apartments" })).toBeVisible();
   await page.getByRole("link", { name: /Add apartment/ }).click();
   await page.getByLabel("Apartment number or name").fill("E2E-901");
-  await page.getByLabel("Apartment type").fill("Acceptance suite");
+  await page.getByLabel("Apartment category").selectOption("Premium");
   await page.getByLabel("Floor").fill("9");
   await page.getByLabel("Operational status").selectOption("vacant");
   await page.getByLabel(/Notes/).fill("Created by local browser acceptance.");
@@ -98,10 +98,10 @@ test("owner/admin completes apartment and staff CRUD lifecycle", async ({ page }
   await expect(page.getByRole("heading", { name: "E2E-901" })).toBeVisible();
 
   await page.getByRole("link", { name: "Edit record" }).click();
-  await page.getByLabel("Apartment type").fill("Acceptance edited");
+  await page.getByLabel("Apartment category").selectOption("Superior");
   await page.getByLabel("Operational status").selectOption("ready");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Acceptance edited")).toBeVisible();
+  await expect(page.getByText("Superior")).toBeVisible();
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Deactivate" }).click();

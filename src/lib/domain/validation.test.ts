@@ -12,6 +12,13 @@ import {
 } from "@/lib/domain/validation";
 
 describe("apartment validation", () => {
+  it("accepts only Bloom's published apartment categories", () => {
+    for (const apartment_type of ["Studio", "Premium", "Superior"] as const) {
+      expect(apartmentSchema.safeParse({ name: "A-101", apartment_type, floor: "1", status: "ready", notes: "" }).success).toBe(true);
+    }
+    expect(apartmentSchema.safeParse({ name: "A-101", apartment_type: "Penthouse", floor: "1", status: "ready", notes: "" }).success).toBe(false);
+  });
+
   it("accepts every Phase 1 apartment status", () => {
     for (const status of [
       "vacant",

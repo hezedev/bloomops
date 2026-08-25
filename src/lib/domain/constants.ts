@@ -1,4 +1,5 @@
 import type {
+  ApartmentCategory,
   ApartmentStatus,
   AppRole,
   AttendanceEventType,
@@ -24,9 +25,30 @@ import type {
   InventoryLocationType,
   InventoryMovementType,
   InventoryUnit,
+  InventoryArea,
+  InventoryRecordType,
   EmployeeSex,
   EmployeeFileType,
 } from "@/types/database";
+
+export const INVENTORY_AREAS: readonly InventoryArea[] = [
+  "bedroom", "living_area", "kitchen", "bathroom", "laundry", "cleaning",
+  "guest_consumables", "electronics", "safety", "access_keys", "balcony_outdoor",
+  "pet_equipment", "maintenance", "linen_store", "housekeeping_store", "property_building",
+];
+export const INVENTORY_AREA_LABELS: Record<InventoryArea, string> = {
+  bedroom: "Bedroom", living_area: "Living area", kitchen: "Kitchen", bathroom: "Bathroom",
+  laundry: "Laundry", cleaning: "Cleaning", guest_consumables: "Guest consumables",
+  electronics: "Electronics", safety: "Safety", access_keys: "Access & keys",
+  balcony_outdoor: "Balcony & outdoor", pet_equipment: "Pet equipment", maintenance: "Maintenance",
+  linen_store: "Linen store", housekeeping_store: "Housekeeping store", property_building: "Property & building",
+};
+export const INVENTORY_RECORD_TYPE_LABELS: Record<InventoryRecordType, string> = {
+  fixed_asset: "Fixed asset", reusable_stock: "Reusable item", consumable: "Consumable",
+  maintenance_part: "Maintenance part", safety_access: "Safety / access",
+};
+
+export const APARTMENT_CATEGORIES: readonly ApartmentCategory[] = ["Studio", "Premium", "Superior"];
 
 export const EMPLOYEE_SEXES: readonly EmployeeSex[] = ["female", "male", "diverse", "not_specified"];
 export const EMPLOYEE_SEX_LABELS: Record<EmployeeSex, string> = {

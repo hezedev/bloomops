@@ -21,6 +21,8 @@ export type ApartmentStatus =
   | "ready"
   | "maintenance";
 
+export type ApartmentCategory = "Studio" | "Premium" | "Superior";
+
 export type EmployeeDepartment =
   | "administration"
   | "management"
@@ -65,6 +67,8 @@ export type InventoryAssetType = "equipment" | "appliance" | "furniture" | "safe
 export type InventoryAssetCondition = "new" | "good" | "fair" | "poor" | "damaged";
 export type InventoryAssetStatus = "available" | "assigned" | "in_repair" | "lost" | "retired";
 export type InventoryAssetEventType = "registered" | "assigned" | "returned" | "moved" | "condition_changed" | "sent_to_repair" | "returned_from_repair" | "reported_lost" | "retired";
+export type InventoryArea = "bedroom" | "living_area" | "kitchen" | "bathroom" | "laundry" | "cleaning" | "guest_consumables" | "electronics" | "safety" | "access_keys" | "balcony_outdoor" | "pet_equipment" | "maintenance" | "linen_store" | "housekeeping_store" | "property_building";
+export type InventoryRecordType = "fixed_asset" | "reusable_stock" | "consumable" | "maintenance_part" | "safety_access";
 
 export type TaskStatus =
   | "todo"
@@ -293,6 +297,57 @@ export type InventoryAssetEvent = {
   notes: string;
   actor_user_id: string;
   created_at: string;
+};
+
+export type InventoryCatalogItem = {
+  id: string;
+  name: string;
+  area: InventoryArea;
+  record_type: InventoryRecordType;
+  unit: InventoryUnit;
+  description: string | null;
+  is_system: boolean;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ApartmentInventoryStandard = {
+  id: string;
+  catalog_item_id: string;
+  apartment_category: string | null;
+  apartment_id: string | null;
+  expected_quantity: number;
+  notes: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ApartmentInventoryCheck = {
+  id: string;
+  apartment_id: string;
+  checked_by: string;
+  notes: string | null;
+  checked_at: string;
+};
+
+export type ApartmentInventoryCheckItem = {
+  id: number;
+  check_id: string;
+  catalog_item_id: string;
+  source_standard_id: string;
+  item_name: string;
+  area: InventoryArea;
+  record_type: InventoryRecordType;
+  unit: InventoryUnit;
+  expected_quantity: number;
+  present_quantity: number;
+  missing_quantity: number;
+  damaged_quantity: number;
+  needs_replacement_quantity: number;
+  notes: string | null;
 };
 
 export type TaskChecklistItem = {
@@ -619,6 +674,14 @@ export type Database = {
         Partial<Pick<InventoryAsset, "name" | "serial_number" | "key_code" | "access_scope" | "purchase_date" | "purchase_price" | "warranty_expires_on" | "notes" | "is_active">>
       >;
       inventory_asset_events: TableDefinition<InventoryAssetEvent, never, never>;
+      inventory_catalog_items: TableDefinition<
+        InventoryCatalogItem,
+        Omit<InventoryCatalogItem, "id" | "created_at" | "updated_at"> & Partial<Pick<InventoryCatalogItem, "id" | "created_at" | "updated_at">>,
+        Partial<Pick<InventoryCatalogItem, "name" | "area" | "record_type" | "unit" | "description" | "is_active">>
+      >;
+      apartment_inventory_standards: TableDefinition<ApartmentInventoryStandard, never, never>;
+      apartment_inventory_checks: TableDefinition<ApartmentInventoryCheck, never, never>;
+      apartment_inventory_check_items: TableDefinition<ApartmentInventoryCheckItem, never, never>;
       task_checklist_items: TableDefinition<
         TaskChecklistItem,
         Pick<TaskChecklistItem, "task_id" | "description" | "position" | "is_required"> &
@@ -847,6 +910,14 @@ export type Database = {
         };
         Returns: undefined;
       };
+      replace_apartment_inventory_standard: {
+        Args: { selected_category: string | null; selected_apartment_id: string | null; standard_rows: Json };
+        Returns: number;
+      };
+      record_apartment_inventory_check: {
+        Args: { target_apartment_id: string; result_rows: Json; check_notes?: string | null };
+        Returns: string;
+      };
       register_employee_file: {
         Args: {
           target_employee_id: string;
@@ -878,6 +949,8 @@ export type Database = {
       inventory_asset_condition: InventoryAssetCondition;
       inventory_asset_status: InventoryAssetStatus;
       inventory_asset_event_type: InventoryAssetEventType;
+      inventory_area: InventoryArea;
+      inventory_record_type: InventoryRecordType;
       task_status: TaskStatus;
       task_activity_type: TaskActivityType;
       cleaning_type: CleaningType;

@@ -81,6 +81,13 @@ test.describe.serial("Redesign shell and apartment board", () => {
     await filters.getByRole("button", { name: /^All/ }).click();
     await expect(cards).toHaveCount(total);
 
+    await page.getByLabel("Filter by apartment category").selectOption("Studio");
+    const studioCount = await cards.count();
+    expect(studioCount).toBeGreaterThan(0);
+    for (const card of await cards.all()) await expect(card).toContainText("Studio");
+    await page.getByLabel("Filter by apartment category").selectOption("all");
+    await expect(cards).toHaveCount(total);
+
     const name = (await cards.first().locator("strong").first().innerText()).trim();
     await cards.first().click();
     await expect(page).toHaveURL(/\/apartments\/[0-9a-f-]{36}$/);

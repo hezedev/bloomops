@@ -12,12 +12,12 @@ insert into public.apartments (
 )
 values
   ('10000000-0000-4000-8000-000000000001', 'A-101', 'Studio', '1', 'ready', 'Courtyard-facing studio.', true),
-  ('10000000-0000-4000-8000-000000000002', 'A-204', 'One bedroom', '2', 'occupied', null, true),
-  ('10000000-0000-4000-8000-000000000003', 'B-305', 'Two bedroom', '3', 'cleaning_required', 'Demo turnover record.', true),
+  ('10000000-0000-4000-8000-000000000002', 'A-204', 'Premium', '2', 'occupied', null, true),
+  ('10000000-0000-4000-8000-000000000003', 'B-305', 'Superior', '3', 'cleaning_required', 'Demo turnover record.', true),
   ('10000000-0000-4000-8000-000000000004', 'B-402', 'Studio', '4', 'maintenance', 'Out-of-service maintenance scenario.', true),
   ('10000000-0000-4000-8000-000000000005', 'Archive-01', 'Studio', 'Ground', 'vacant', 'Inactive demo apartment.', false),
-  ('10000000-0000-4000-8000-000000000006', 'HK-501', 'One bedroom', '5', 'vacant', 'Housekeeping inspection demo.', true),
-  ('10000000-0000-4000-8000-000000000007', 'HK-502', 'Two bedroom', '5', 'occupied', 'Housekeeping rework demo.', true)
+  ('10000000-0000-4000-8000-000000000006', 'HK-501', 'Premium', '5', 'vacant', 'Housekeeping inspection demo.', true),
+  ('10000000-0000-4000-8000-000000000007', 'HK-502', 'Superior', '5', 'occupied', 'Housekeeping rework demo.', true)
 on conflict (id) do nothing;
 
 insert into public.employees (

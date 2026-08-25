@@ -3,11 +3,71 @@ import "server-only";
 import { requireActiveUser } from "@/lib/auth/dal";
 import { canManageOperations } from "@/lib/domain/authorization";
 import { createClient } from "@/lib/supabase/server";
-import type { Employee, InventoryAsset, InventoryAssetEvent, InventoryItem, InventoryLocation, InventoryMovement, InventoryStockBalance } from "@/types/database";
+import type { Apartment, ApartmentInventoryCheck, ApartmentInventoryCheckItem, ApartmentInventoryStandard, Employee, InventoryAsset, InventoryAssetEvent, InventoryCatalogItem, InventoryItem, InventoryLocation, InventoryMovement, InventoryStockBalance } from "@/types/database";
 
 export type InventoryMovementWithActor = InventoryMovement & { actor_name: string };
 export type InventoryBalanceWithLocation = InventoryStockBalance & { location_name: string };
 export type InventoryAssetSummary = InventoryAsset & { location_name: string | null; employee_name: string | null };
+export type ApartmentStandardLine = ApartmentInventoryStandard & { item: InventoryCatalogItem };
+
+export async function listInventoryCatalogItems(): Promise<InventoryCatalogItem[]> {
+  await requireActiveUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("inventory_catalog_items").select("*").eq("is_active", true).order("area").order("name");
+  if (error) throw new Error("The apartment inventory catalog could not be loaded.");
+  return data;
+}
+
+export async function listApartmentInventoryStandards(): Promise<ApartmentInventoryStandard[]> {
+  await requireActiveUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("apartment_inventory_standards").select("*").order("created_at");
+  if (error) throw new Error("Apartment inventory standards could not be loaded.");
+  return data;
+}
+
+export async function getApartmentInventoryWorkspace(apartmentId: string): Promise<{
+  apartment: Apartment | null;
+  standard: ApartmentStandardLine[];
+  standardSource: "apartment" | "category" | null;
+  latestCheck: (ApartmentInventoryCheck & { checker_name: string }) | null;
+  latestItems: ApartmentInventoryCheckItem[];
+}> {
+  await requireActiveUser();
+  const supabase = await createClient();
+  const [{ data: apartment, error: apartmentError }, { data: catalog, error: catalogError }, { data: ownStandards, error: ownError }] = await Promise.all([
+    supabase.from("apartments").select("*").eq("id", apartmentId).maybeSingle(),
+    supabase.from("inventory_catalog_items").select("*").eq("is_active", true),
+    supabase.from("apartment_inventory_standards").select("*").eq("apartment_id", apartmentId),
+  ]);
+  if (apartmentError || catalogError || ownError) throw new Error("Apartment inventory could not be loaded.");
+  if (!apartment) return { apartment: null, standard: [], standardSource: null, latestCheck: null, latestItems: [] };
+
+  let standards = ownStandards;
+  let standardSource: "apartment" | "category" | null = standards.length > 0 ? "apartment" : null;
+  if (standards.length === 0) {
+    const { data, error } = await supabase.from("apartment_inventory_standards").select("*").eq("apartment_category", apartment.apartment_type);
+    if (error) throw new Error("Apartment inventory could not be loaded.");
+    standards = data;
+    if (data.length > 0) standardSource = "category";
+  }
+  const itemsById = new Map(catalog.map((item) => [item.id, item]));
+  const standard = standards.flatMap((line) => {
+    const item = itemsById.get(line.catalog_item_id);
+    return item ? [{ ...line, item }] : [];
+  }).sort((a, b) => a.item.area.localeCompare(b.item.area) || a.item.name.localeCompare(b.item.name));
+
+  const { data: check, error: checkError } = await supabase.from("apartment_inventory_checks").select("*").eq("apartment_id", apartmentId).order("checked_at", { ascending: false }).limit(1).maybeSingle();
+  if (checkError) throw new Error("Apartment inventory history could not be loaded.");
+  if (!check) return { apartment, standard, standardSource, latestCheck: null, latestItems: [] };
+  const [{ data: checkItems, error: itemError }, { data: checker, error: checkerError }] = await Promise.all([
+    supabase.from("apartment_inventory_check_items").select("*").eq("check_id", check.id).order("area").order("item_name"),
+    supabase.from("profiles").select("display_name, first_name, last_name").eq("id", check.checked_by).maybeSingle(),
+  ]);
+  if (itemError || checkerError) throw new Error("Apartment inventory history could not be loaded.");
+  const checkerName = checker?.display_name || [checker?.first_name, checker?.last_name].filter(Boolean).join(" ") || "Bloom team";
+  return { apartment, standard, standardSource, latestCheck: { ...check, checker_name: checkerName }, latestItems: checkItems };
+}
 
 export async function listInventoryItems(): Promise<InventoryItem[]> {
   await requireActiveUser();

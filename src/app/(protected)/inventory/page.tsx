@@ -38,6 +38,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
     <nav className="inventory-view-tabs" aria-label="Inventory views">
       {[["stock", "Stock"], ["assets", "Assets"], ["keys", "Keys & access"], ["locations", "Locations"]].map(([value, label]) => <Link aria-current={view === value ? "page" : undefined} className={view === value ? "is-active" : ""} href={`/inventory?view=${value}`} key={value}>{label}</Link>)}
+      <Link href="/inventory/standards">Apartment standards</Link>
     </nav>
 
     {view !== "locations" && <form className="inventory-filters" method="get" role="search"><input name="view" type="hidden" value={view} /><div className="field-group"><label htmlFor="inventory-search">Search {view}</label><input defaultValue={search} id="inventory-search" name="q" placeholder="Name, ID, SKU, or location" /></div>{view === "stock" && <div className="field-group"><label htmlFor="inventory-status">Status</label><select defaultValue={status} id="inventory-status" name="status"><option value="active">Active</option><option value="low">Low stock</option>{canManage && <option value="all">All items</option>}</select></div>}<button className="button button-secondary" type="submit">Apply</button></form>}

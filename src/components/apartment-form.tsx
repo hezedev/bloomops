@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { SubmitButton } from "@/components/submit-button";
-import { APARTMENT_STATUSES, APARTMENT_STATUS_LABELS } from "@/lib/domain/constants";
+import { APARTMENT_CATEGORIES, APARTMENT_STATUSES, APARTMENT_STATUS_LABELS } from "@/lib/domain/constants";
 import { INITIAL_FORM_STATE, type FormState } from "@/lib/domain/validation";
 import type { Apartment } from "@/types/database";
 
@@ -13,6 +13,7 @@ type ApartmentAction = (state: FormState, formData: FormData) => Promise<FormSta
 export function ApartmentForm({ action, apartment }: { action: ApartmentAction; apartment?: Apartment }) {
   const [state, formAction] = useActionState(action, INITIAL_FORM_STATE);
   const error = (field: string) => state.fieldErrors?.[field]?.[0];
+  const existingCategory = APARTMENT_CATEGORIES.find((category) => category === apartment?.apartment_type);
 
   return (
     <form className="record-form panel" action={formAction} noValidate>
@@ -23,8 +24,12 @@ export function ApartmentForm({ action, apartment }: { action: ApartmentAction; 
           {error("name") && <p className="field-error">{error("name")}</p>}
         </div>
         <div className="field-group">
-          <label htmlFor="apartment_type">Apartment type</label>
-          <input id="apartment_type" name="apartment_type" defaultValue={apartment?.apartment_type} placeholder="Studio" required />
+          <label htmlFor="apartment_type">Apartment category</label>
+          <select id="apartment_type" name="apartment_type" defaultValue={existingCategory ?? ""} required>
+            <option disabled value="">Choose category</option>
+            {APARTMENT_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+          </select>
+          {apartment && !existingCategory && <p className="field-help">Current value “{apartment.apartment_type}” is not a Bloom category. Choose the correct category before saving.</p>}
           {error("apartment_type") && <p className="field-error">{error("apartment_type")}</p>}
         </div>
         <div className="field-group">

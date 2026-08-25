@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  APARTMENT_CATEGORIES,
   APARTMENT_STATUSES,
   EMPLOYEE_DEPARTMENTS,
   TASK_PRIORITIES,
@@ -49,7 +50,7 @@ export const apartmentSchema = z.object({
     .trim()
     .min(1, "Apartment number or name is required.")
     .max(80),
-  apartment_type: z.string().trim().min(1, "Apartment type is required.").max(80),
+  apartment_type: z.enum(APARTMENT_CATEGORIES, { error: "Choose a Bloom apartment category." }),
   floor: z.string().trim().min(1, "Floor is required.").max(40),
   status: z.enum(APARTMENT_STATUSES),
   notes: optionalText(2000),

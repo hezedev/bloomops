@@ -85,11 +85,11 @@ export default async function ApartmentDetailPage({ params, searchParams }: {
       <div className="property-context-grid">
         <section className="panel property-profile">
           <div className="panel-header"><div><p className="eyebrow">Property profile</p><h2>Operational context</h2></div></div>
-          <dl><div><dt>Apartment type</dt><dd>{apartment.apartment_type}</dd></div><div><dt>Floor</dt><dd>{apartment.floor}</dd></div><div><dt>Current readiness</dt><dd>{APARTMENT_STATUS_LABELS[apartment.status]}</dd></div><div><dt>Last updated</dt><dd>{new Date(apartment.updated_at).toLocaleString("en-GB")}</dd></div><div className="property-notes"><dt>Operational notes</dt><dd>{apartment.notes || "No apartment-specific notes have been added."}</dd></div></dl>
+          <dl><div><dt>Apartment category</dt><dd>{apartment.apartment_type}</dd></div><div><dt>Floor</dt><dd>{apartment.floor}</dd></div><div><dt>Current readiness</dt><dd>{APARTMENT_STATUS_LABELS[apartment.status]}</dd></div><div><dt>Last updated</dt><dd>{new Date(apartment.updated_at).toLocaleString("en-GB")}</dd></div><div className="property-notes"><dt>Operational notes</dt><dd>{apartment.notes || "No apartment-specific notes have been added."}</dd></div></dl>
         </section>
         <aside className="property-context-side">
           <section className="panel reservation-context"><p className="eyebrow">Stay context</p><h2>Reservations</h2><span className="context-unavailable">Not connected</span><p>Bloom has no reservation or PMS source yet, so arrivals, departures, guest names, and occupancy context are intentionally absent.</p></section>
-          <section className="panel property-tools"><p className="eyebrow">Property-wide resources</p><h2>Related operations</h2><Link href="/inventory"><span><strong>Inventory</strong><small>Supplies and stock locations</small></span><span>→</span></Link>{canManage && <Link href="/reports"><span><strong>Reports</strong><small>Housekeeping, maintenance, and readiness</small></span><span>→</span></Link>}</section>
+          <section className="panel property-tools"><p className="eyebrow">Property-wide resources</p><h2>Related operations</h2><Link href={`/inventory/apartments/${apartment.id}`}><span><strong>Apartment inventory</strong><small>Expected contents and turnover checks</small></span><span>→</span></Link><Link href="/inventory"><span><strong>Stock & assets</strong><small>Supplies and stock locations</small></span><span>→</span></Link>{canManage && <Link href="/reports"><span><strong>Reports</strong><small>Housekeeping, maintenance, and readiness</small></span><span>→</span></Link>}</section>
         </aside>
       </div>
 

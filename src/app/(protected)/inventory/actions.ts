@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { requireManager } from "@/lib/auth/dal";
+import { requireActiveUser, requireManager } from "@/lib/auth/dal";
 import { inventoryAdjustmentSchema, inventoryAssetSchema, inventoryAssetTransitionSchema, inventoryItemSchema, inventoryLocationSchema, inventoryTransferSchema, type FormState } from "@/lib/domain/validation";
 import { createClient } from "@/lib/supabase/server";
 
 const idSchema = z.string().uuid();
+const quantitySchema = z.coerce.number().int().min(0).max(1000);
 
 function itemValues(formData: FormData) {
   return {
@@ -147,4 +148,66 @@ export async function setInventoryItemActiveAction(id: string, active: boolean):
   revalidatePath("/inventory");
   revalidatePath(`/inventory/${id}`);
   redirect(`/inventory/${id}?saved=${active ? "activated" : "deactivated"}`);
+}
+
+export async function replaceApartmentInventoryStandardAction(
+  category: string | null,
+  apartmentId: string | null,
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireManager();
+  if ((category ? 1 : 0) + (apartmentId ? 1 : 0) !== 1 || (apartmentId && !idSchema.safeParse(apartmentId).success)) {
+    return { message: "Choose one valid apartment type or apartment." };
+  }
+  const rows = formData.getAll("catalog_item_id").flatMap((value) => {
+    const id = idSchema.safeParse(value);
+    const quantity = quantitySchema.safeParse(formData.get(`quantity_${value}`));
+    if (!id.success || !quantity.success || quantity.data === 0) return [];
+    return [{ catalog_item_id: id.data, expected_quantity: quantity.data, notes: null }];
+  });
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("replace_apartment_inventory_standard", {
+    selected_category: category,
+    selected_apartment_id: apartmentId,
+    standard_rows: rows,
+  });
+  if (error) return { message: "The apartment standard could not be saved. Check the quantities and try again." };
+  revalidatePath("/inventory");
+  revalidatePath("/inventory/standards");
+  if (apartmentId) revalidatePath(`/inventory/apartments/${apartmentId}`);
+  return { message: `Standard saved with ${rows.length} expected items.`, success: true };
+}
+
+export async function recordApartmentInventoryCheckAction(
+  apartmentId: string,
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireActiveUser();
+  if (!idSchema.safeParse(apartmentId).success) return { message: "Invalid apartment reference." };
+  const rows = formData.getAll("catalog_item_id").map((value) => ({
+    catalog_item_id: String(value),
+    present_quantity: Number(formData.get(`present_${value}`)),
+    missing_quantity: Number(formData.get(`missing_${value}`)),
+    damaged_quantity: Number(formData.get(`damaged_${value}`)),
+    needs_replacement_quantity: Number(formData.get(`replacement_${value}`)),
+    notes: String(formData.get(`notes_${value}`) ?? "").trim() || null,
+  }));
+  const valid = rows.length > 0 && rows.every((row) => idSchema.safeParse(row.catalog_item_id).success
+    && [row.present_quantity, row.missing_quantity, row.damaged_quantity, row.needs_replacement_quantity].every((value) => Number.isInteger(value) && value >= 0 && value <= 1000)
+    && (row.notes?.length ?? 0) <= 500);
+  if (!valid) return { message: "Check every quantity and try again." };
+  const notes = String(formData.get("check_notes") ?? "").trim();
+  if (notes.length > 2000) return { message: "Check notes must be 2,000 characters or fewer." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("record_apartment_inventory_check", {
+    target_apartment_id: apartmentId,
+    result_rows: rows,
+    check_notes: notes || null,
+  });
+  if (error) return { message: error.message.includes("every expected") ? "The apartment standard changed. Refresh and check again." : "The inventory check could not be recorded. Verify all quantities." };
+  revalidatePath(`/inventory/apartments/${apartmentId}`);
+  revalidatePath("/inventory");
+  return { message: "Apartment inventory check recorded.", success: true };
 }
