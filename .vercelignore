@@ -1,0 +1,9 @@
+design references/
+.openai/
+.open-next/
+.wrangler/
+dist/
+playwright-report/
+test-results/
+supabase/.branches/
+supabase/.temp/
