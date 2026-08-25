@@ -1308,6 +1308,8 @@ a.queue-row.is-blocking:hover { background: #fbeeec; }
 .inventory-location-balances span { color: var(--text-2); }
 .inventory-location-balances strong { font-variant-numeric: tabular-nums; }
 .inventory-workflow-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.dashboard-task-list { margin-top: 6px; }
+.dashboard-task-state { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
 .inventory-standard-intro { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin-bottom: 18px; border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; background: var(--border); }
 .inventory-standard-intro > div { display: flex; align-items: center; gap: 12px; min-height: 86px; padding: 18px; background: var(--surface); }
 .inventory-standard-intro > div > strong { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; background: var(--forest-soft); color: var(--forest); }
@@ -1641,6 +1643,8 @@ a.queue-row.is-blocking:hover { background: #fbeeec; }
   .attention-list a { grid-template-columns: 3px 1fr; }
   .attention-time { grid-column: 2; }
   .metric-list, .dashboard-primary .metric-list { grid-template-columns: 1fr 1fr; }
+  .dashboard-task-list a { align-items: flex-start; flex-direction: column; }
+  .dashboard-task-state { justify-content: flex-start; }
   .board-search { flex: 1 1 100%; }
   .board-controls { position: static; }
   .segmented { flex: 1 1 100%; min-width: 0; width: 100%; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }

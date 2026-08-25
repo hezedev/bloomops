@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/empty-state";
+import { TaskPriorityPill, TaskStatusPill } from "@/components/task-status";
 import { requireActiveUser } from "@/lib/auth/dal";
 import { getEmployeeOverview, getManagementDashboard } from "@/lib/data/dashboard";
 import { businessTime, formatDuration } from "@/lib/domain/attendance";
@@ -353,6 +354,38 @@ export default async function OverviewPage() {
               Bloom Ops has no reservation source, so guest arrivals, departures, and occupancy forecasts are
               deliberately not shown.
             </p>
+          </section>
+
+          <section className="panel dashboard-recent-tasks">
+            <div className="panel-header">
+              <div>
+                <p className="eyebrow">Current work</p>
+                <h2>Latest open tasks</h2>
+              </div>
+              <Link href="/tasks">View all {board.tasks.open}</Link>
+            </div>
+            {board.recentTasks.length === 0 ? (
+              <EmptyState
+                eyebrow="Tasks"
+                title="No open tasks"
+                description="New operational tasks will appear here as soon as they are created."
+                action={<Link className="button button-primary" href="/tasks/new">Create task</Link>}
+              />
+            ) : (
+              <ul className="record-list dashboard-task-list">
+                {board.recentTasks.map((task) => (
+                  <li key={task.id}>
+                    <Link href={`/tasks/${task.id}`}>
+                      <span className="record-main">
+                        <strong>{task.title}</strong>
+                        <small>{[task.apartmentName, task.taskType, task.dueAt ? `Due ${new Date(task.dueAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: board.timezone })}` : null].filter(Boolean).join(" · ")}</small>
+                      </span>
+                      <span className="dashboard-task-state"><TaskPriorityPill priority={task.priority} /><TaskStatusPill status={task.status} /></span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
 

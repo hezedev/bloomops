@@ -354,6 +354,14 @@ Validation completed on 2026-08-24. A disposable isolated Supabase stack applied
 
 **Commit SHA:** Pending (changes remain uncommitted).
 
+## Post-Phase 6 enhancement — Overview Task Visibility
+
+**Status:** COMPLETE
+
+The management overview now shows the six most recently created open general tasks in a dedicated Current work panel, including apartment context, task type, due date, priority, and lifecycle status. Previously, a new normal-priority To do task affected the task counters but appeared in the main dashboard content only after becoming overdue, urgent and unassigned, or ready for review. Needs attention remains exception-focused; Latest open tasks provides immediate confirmation that ordinary work was created successfully and links directly to each task.
+
+**Commit SHA:** Pending (changes remain uncommitted).
+
 ## Post-Phase 6 enhancement — Bloom Apartment Categories
 
 **Status:** COMPLETE

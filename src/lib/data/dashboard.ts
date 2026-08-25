@@ -181,6 +181,15 @@ export type ManagementDashboard = {
     attendanceExceptions: number;
     completed: number;
   };
+  recentTasks: Array<{
+    id: string;
+    title: string;
+    status: TaskStatus;
+    priority: Task["priority"];
+    taskType: string;
+    apartmentName: string | null;
+    dueAt: string | null;
+  }>;
   attention: AttentionItem[];
 };
 
@@ -208,6 +217,19 @@ export async function getManagementDashboard(): Promise<ManagementDashboard> {
   const blockingIssues = openMaintenance.filter(
     (task) => maintenanceMeta(task).operational_impact === "out_of_service",
   );
+  const recentTasks = grouped.generic
+    .filter((task) => isOpen(task.status))
+    .sort((left, right) => right.created_at.localeCompare(left.created_at))
+    .slice(0, 6)
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      status: task.status,
+      priority: task.priority,
+      taskType: task.task_type,
+      apartmentName: task.apartment_id ? (grouped.apartmentById.get(task.apartment_id)?.name ?? null) : null,
+      dueAt: task.due_at,
+    }));
 
   const candidates: AttentionCandidate[] = [];
   const apartmentName = (id: string | null) =>
@@ -359,6 +381,7 @@ export async function getManagementDashboard(): Promise<ManagementDashboard> {
       completed:
         taskCounts.completedToday + housekeepingCounts.completedToday + maintenanceCounts.completedToday,
     },
+    recentTasks,
     attention: buildAttentionList(candidates),
   };
 }

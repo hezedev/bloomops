@@ -106,6 +106,7 @@ test.describe.serial("Phase 6 management dashboard", () => {
       await admin.from("tasks").delete().in("id", existing.map((task) => task.id));
     }
     await admin.from("tasks").delete().eq("title", "P6 overdue urgent task");
+    await admin.from("tasks").delete().eq("title", "P6 normal visible task");
 
     // Fixtures are created through the same workflow functions the application uses.
     const client = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
@@ -141,6 +142,18 @@ test.describe.serial("Phase 6 management dashboard", () => {
     });
     expect(overdue.error).toBeNull();
     overdueTaskId = overdue.data as string;
+
+    const normal = await client.rpc("create_task_with_checklist", {
+      task_title: "P6 normal visible task",
+      task_instructions: "A normal task that must be visible without becoming an exception.",
+      task_apartment_id: APARTMENT_ID,
+      task_type_name: "Operations",
+      task_priority_value: "normal",
+      task_assigned_employee_id: null,
+      task_due_at: null,
+      checklist_descriptions: [],
+    });
+    expect(normal.error).toBeNull();
   });
 
   test("manager dashboard aggregates reconcile with the source records", async ({ page }) => {
@@ -166,6 +179,10 @@ test.describe.serial("Phase 6 management dashboard", () => {
     const taskPanel = page.locator(".panel").filter({ hasText: "Manage tasks" }).first();
     await expect(taskPanel.getByRole("heading", { name: `${expected.genericOpen} open` })).toBeVisible();
     await expect(fact(taskPanel, "Overdue")).toHaveText(`Overdue${expected.genericOverdue}`);
+
+    const recentTasks = page.locator(".dashboard-recent-tasks");
+    await expect(recentTasks.getByRole("heading", { name: "Latest open tasks" })).toBeVisible();
+    await expect(recentTasks.getByRole("link", { name: /P6 normal visible task/ })).toBeVisible();
 
     // The blocking issue moved the apartment out of service, which the apartment panel must show.
     const { data: apartment } = await admin.from("apartments").select("status").eq("id", APARTMENT_ID).single();
